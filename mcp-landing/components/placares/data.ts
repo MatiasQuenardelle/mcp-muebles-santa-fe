@@ -23,9 +23,9 @@ export const metros = (cm: number) => (cm / 100).toFixed(2).replace('.', ',')
 
 export const TRABAJOS = [
   {
-    src: '/placares/g-corredizas-madera.jpg',
-    titulo: 'Corredizas símil madera',
-    texto: 'Tres hojas de piso a techo con perfil de aluminio.',
+    src: '/placares/g-interior-corredizas.jpg',
+    titulo: 'Corredizas con interior a la vista',
+    texto: 'Hojas símil madera de piso a techo y el interior blanco repartido.',
   },
   {
     src: '/placares/g-espejo.jpg',

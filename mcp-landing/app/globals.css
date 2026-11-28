@@ -101,6 +101,29 @@ body {
   }
 }
 
+/* Hero de placares: velo más liviano para que se vean las fotos de fondo. */
+.pl-hero-velo {
+  background: linear-gradient(
+      95deg,
+      rgba(19, 17, 15, 0.9) 0%,
+      rgba(19, 17, 15, 0.75) 35%,
+      rgba(19, 17, 15, 0.35) 60%,
+      rgba(19, 17, 15, 0.05) 100%
+    ),
+    linear-gradient(to top, rgba(19, 17, 15, 0.6) 0%, transparent 35%);
+}
+
+@media (max-width: 767px) {
+  .pl-hero-velo {
+    background: linear-gradient(
+      to bottom,
+      rgba(19, 17, 15, 0.45) 0%,
+      rgba(19, 17, 15, 0.6) 40%,
+      rgba(19, 17, 15, 0.82) 100%
+    );
+  }
+}
+
 /* Trama fina sobre las secciones oscuras, para que el negro no quede plano. */
 .cc-trama {
   background-image: linear-gradient(rgba(255, 255, 255, 0.028) 1px, transparent 1px),
