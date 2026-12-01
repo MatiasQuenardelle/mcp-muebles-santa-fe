@@ -167,6 +167,10 @@ export async function guardarMensaje(input: MensajeNuevo): Promise<boolean> {
         last_inbound_at = case
           when ${entrante}::boolean then greatest(c.last_inbound_at, nuevo.created_at)
           else c.last_inbound_at
+        end,
+        last_outbound_at = case
+          when ${entrante}::boolean then c.last_outbound_at
+          else greatest(c.last_outbound_at, nuevo.created_at)
         end
     from nuevo
     where c.id = ${input.conversationId}::uuid
@@ -197,7 +201,11 @@ export async function guardarMensajeDelPanel(input: {
     update conversations c
     set message_count = c.message_count + (case when guardado.nuevo then 1 else 0 end),
         last_message_at = greatest(c.last_message_at, guardado.created_at),
-        last_read_at = now()
+        last_outbound_at = greatest(c.last_outbound_at, guardado.created_at),
+        last_read_at = now(),
+        needs_attention_at = null,
+        needs_attention_reason = null,
+        needs_attention_nota = null
     from guardado
     where c.id = ${input.conversationId}::uuid
   `
@@ -278,4 +286,40 @@ export async function huellaDelPanel(conversationId: string | null): Promise<str
   `) as Array<Record<string, unknown>>
   const { ultimo, estados, override, general } = rows[0]
   return [new Date(ultimo as string).getTime(), estados, override, general].join('|')
+}
+
+/**
+ * "Te necesitan": una vez por mensaje del cliente. Si ya está marcado, no se pisa
+ * el motivo con uno más nuevo.
+ */
+export async function marcarAtencion(id: string, motivo: string, nota: string | null): Promise<boolean> {
+  const sql = db()
+  const rows = (await sql`
+    update conversations
+    set needs_attention_at = now(), needs_attention_reason = ${motivo}, needs_attention_nota = ${nota}
+    where id = ${id}::uuid and needs_attention_at is null
+    returning id
+  `) as unknown[]
+  return rows.length > 0
+}
+
+/** Contestó una persona (o tocó "Ya lo atendí"): solo limpia si fue después de la marca. */
+export async function limpiarAtencion(id: string, desde?: Date): Promise<void> {
+  const sql = db()
+  await sql`
+    update conversations
+    set needs_attention_at = null, needs_attention_reason = null, needs_attention_nota = null
+    where id = ${id}::uuid
+      and needs_attention_at is not null
+      and (${desde?.toISOString() ?? null}::timestamptz is null or needs_attention_at <= ${desde?.toISOString() ?? null}::timestamptz)
+  `
+}
+
+export async function contactoPorTelefono(phone: string): Promise<ContactoWhatsapp | null> {
+  const sql = db()
+  const rows = (await sql`
+    select id, wa_phone, ai_mode_override from conversations
+    where site_id = ${SITE_ID} and wa_phone = ${phone}
+  `) as ContactoWhatsapp[]
+  return rows[0] ?? null
 }

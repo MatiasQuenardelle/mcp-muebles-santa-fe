@@ -17,6 +17,8 @@ import RegenerateCardButton from '@/components/admin/RegenerateCardButton'
 import SearchBox from '@/components/admin/SearchBox'
 import StatusDropdown from '@/components/admin/StatusDropdown'
 import Thread from '@/components/admin/Thread'
+import AnalisisBox from '@/components/admin/seguimientos/AnalisisBox'
+import AtencionBanner from '@/components/admin/whatsapp/AtencionBanner'
 import BotContacto from '@/components/admin/whatsapp/BotContacto'
 import Composer from '@/components/admin/whatsapp/Composer'
 import Pulso from '@/components/admin/whatsapp/Pulso'
@@ -116,6 +118,14 @@ export default async function AdminPage({
 
           {/* Cada métrica lleva a la lista que la explica: la idea es que se pueda
               pasar de "tengo 3 sin contactar" a las 3 conversaciones en un toque. */}
+          {stats.te_necesitan > 0 ? (
+            <Link
+              href="/admin?f=te_necesitan"
+              className="block rounded-xl border border-red-300 bg-red-50 px-3 py-2 text-sm font-semibold text-red-900"
+            >
+              🙋 {stats.te_necesitan === 1 ? '1 chat te necesita' : `${stats.te_necesitan} chats te necesitan`}
+            </Link>
+          ) : null}
           <section className="grid grid-cols-2 gap-2">
             <Stat label="Sin contactar" value={stats.sin_contactar} href="/admin?f=pendientes" />
             <Stat
@@ -227,6 +237,15 @@ export default async function AdminPage({
                 </p>
               ) : null}
 
+              {conversation.needs_attention_at && conversation.needs_attention_reason ? (
+                <AtencionBanner
+                  key={`at:${conversation.needs_attention_at}`}
+                  conversationId={conversation.id}
+                  motivo={conversation.needs_attention_reason}
+                  nota={conversation.needs_attention_nota}
+                />
+              ) : null}
+
               {conversation.wa_phone ? (
                 <BotContacto
                   conversationId={conversation.id}
@@ -329,6 +348,17 @@ export default async function AdminPage({
                     </p>
                   </div>
                 </details>
+              ) : null}
+
+              {conversation.wa_phone ? (
+                <AnalisisBox
+                  conversationId={conversation.id}
+                  resumen={conversation.lead_resumen}
+                  temperatura={conversation.lead_temperatura}
+                  estado={conversation.lead_estado}
+                  proximoPaso={conversation.lead_proximo_paso}
+                  seguirEl={conversation.lead_seguir_el}
+                />
               ) : null}
 
               <ObraDeContacto conversation={conversation} presupuestos={presupuestos} viewer={user} />

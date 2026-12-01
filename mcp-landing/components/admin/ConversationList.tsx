@@ -102,6 +102,15 @@ export default function ConversationList({
                   <p className="text-xs text-brand-muted truncate flex-1">
                     {summary}
                   </p>
+                  {conversation.needs_attention_at ? (
+                    <span
+                      aria-label="Te necesitan"
+                      title="Te necesitan"
+                      className="text-[10px] font-bold px-1.5 rounded-full bg-red-100 text-red-800 border border-red-300 flex-shrink-0"
+                    >
+                      Te necesitan
+                    </span>
+                  ) : null}
                   {conversation.unread ? (
                     <span
                       aria-label="Sin leer"

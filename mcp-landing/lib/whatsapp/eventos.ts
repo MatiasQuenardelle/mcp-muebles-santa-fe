@@ -1,18 +1,23 @@
 // Server-only: qué hace el CRM con cada evento del webhook de Kapso.
 
 import { addActivity } from '@/lib/db'
+import { MOTIVOS_ATENCION, esHandoffDeRuteo, leerHandoff, recortar } from './atencion'
 import { pausarPorIntervencionHumana } from './control'
 import {
   actualizarEstado,
   buscarOCrearContacto,
+  contactoPorTelefono,
   contarEntrantesRecientes,
   guardarMensaje,
   guardarOverride,
   leerConfig,
+  limpiarAtencion,
+  marcarAtencion,
+  type ConfigWhatsapp,
   type EstadoMensaje,
 } from './db'
-import { terminarConversacion } from './kapso'
-import { BUCLE_VENTANA_SEGUNDOS, hayBucle } from './modo'
+import { telefonoDeConversacion, terminarConversacion } from './kapso'
+import { BUCLE_VENTANA_SEGUNDOS, hayBucle, modoEfectivo } from './modo'
 import {
   contenidoVisible,
   leerEstado,
@@ -56,6 +61,7 @@ async function cortarSiHayBucle(dato: MensajeRecibido, id: string): Promise<void
   }
   await guardarOverride(id, 'OFF')
   await addActivity(id, 'nota', 'El bot se apagó con este contacto: parecía otro bot en bucle.', null)
+  await marcarAtencion(id, MOTIVOS_ATENCION.bucle, null)
   try {
     await terminarConversacion(dato.phoneNumberId, dato.phone)
   } catch (error) {
@@ -85,6 +91,33 @@ async function procesarEstado(dato: EstadoDeMensaje, status: EstadoMensaje): Pro
   })
   if (guardado && humano) {
     await pausarPorIntervencionHumana(contacto)
+    // Contestó alguien desde el celular: el aviso queda atendido.
+    await limpiarAtencion(contacto.id, dato.sentAt ?? new Date())
+  }
+}
+
+/**
+ * El bot le pasó el chat a una persona: queda en "Te necesitan". Solo si el bot
+ * era el que tenía que contestar; en SUGGEST u OFF ya lo atiende una persona.
+ */
+async function procesarHandoff(payload: Record<string, unknown>, config: ConfigWhatsapp): Promise<void> {
+  const handoff = leerHandoff(payload)
+  if (!handoff || esHandoffDeRuteo(handoff.source) || handoff.workflowId !== config.workflow_id) {
+    return
+  }
+  const phone = await telefonoDeConversacion(handoff.conversationId)
+  const contacto = phone ? await contactoPorTelefono(phone) : null
+  if (!contacto || modoEfectivo(config.mode, contacto.ai_mode_override) !== 'AUTO') {
+    return
+  }
+  const nota = handoff.reason ? recortar(handoff.reason) : null
+  if (await marcarAtencion(contacto.id, MOTIVOS_ATENCION.handoff, nota)) {
+    await addActivity(
+      contacto.id,
+      'nota',
+      nota ? `El bot pasó el chat a una persona: ${nota}` : 'El bot pasó el chat a una persona.',
+      null
+    )
   }
 }
 
@@ -94,6 +127,11 @@ export async function procesarEvento({ event, payload }: EventoKapso): Promise<v
   // El número viene firmado: lo que sea de otro número no es de este negocio.
   const esDelNegocio = (phoneNumberId: string | undefined) =>
     Boolean(config.phone_number_id) && phoneNumberId === config.phone_number_id
+
+  if (event === 'workflow.execution.handoff') {
+    await procesarHandoff(payload, config)
+    return
+  }
 
   if (event === 'whatsapp.message.received') {
     const dato = leerMensajeRecibido(payload)

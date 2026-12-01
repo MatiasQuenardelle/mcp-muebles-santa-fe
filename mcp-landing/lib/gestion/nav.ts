@@ -23,6 +23,7 @@ export interface GrupoNav {
 
 const CHIPS_VENTAS: ChipNav[] = [
   { href: '/admin', label: 'Contactos', exacto: true, prefijos: ['/admin/c', '/admin/nuevo'] },
+  { href: '/admin/seguimientos', label: 'Seguimientos' },
   { href: '/admin/embudo', label: 'Embudo' },
   { href: '/admin/presupuestos', label: 'Presupuestos', prefijos: ['/admin/presupuesto'] },
   { href: '/admin/whatsapp', label: 'Clics WA' },
@@ -32,6 +33,7 @@ const PREFIJOS_VENTAS = [
   '/admin/c',
   '/admin/nuevo',
   '/admin/embudo',
+  '/admin/seguimientos',
   '/admin/whatsapp',
   '/admin/presupuesto',
   '/admin/presupuestos',

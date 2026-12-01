@@ -8,6 +8,10 @@
 //     Crea o actualiza la función de modo, el workflow, el disparador y el
 //     webhook, y guarda los ids en whatsapp_config. También sube el prompt.
 //
+//   npm run whatsapp:setup -- proyecto
+//     Solo crea o actualiza el webhook de proyecto (avisos de "Te necesitan").
+//     También lo hace el paso anterior.
+//
 // Lee .env.local: KAPSO_API_KEY, KAPSO_WEBHOOK_SECRET y DATABASE_URL.
 
 import { neon } from '@neondatabase/serverless'
@@ -28,6 +32,9 @@ const WEBHOOK_EVENTS = [
   'whatsapp.message.read',
   'whatsapp.message.failed',
 ]
+// Los eventos de workflow (el bot le pasó el chat a una persona) solo llegan a un
+// webhook de proyecto: uno sin phone_number_id.
+const PROJECT_WEBHOOK_EVENTS = ['workflow.execution.handoff']
 
 async function kapso(path, options = {}) {
   const response = await fetch(`${API}/platform/v1${path}`, {
@@ -220,6 +227,23 @@ async function asegurarWebhook(phoneNumberId) {
   }
 }
 
+async function asegurarWebhookDeProyecto() {
+  if (!SECRET) {
+    throw new Error('Falta KAPSO_WEBHOOK_SECRET')
+  }
+  const url = `${APP_URL}/api/whatsapp/webhook`
+  const deseado = { url, secret_key: SECRET, events: PROJECT_WEBHOOK_EVENTS, active: true }
+  // El listado mezcla los de proyecto y los de número.
+  const { data } = await kapso('/whatsapp/webhooks?kind=kapso&per_page=100')
+  const propio = data.find((item) => item.url === url && !item.phone_number_id)
+  if (propio) {
+    await patch(`/whatsapp/webhooks/${propio.id}`, { whatsapp_webhook: deseado })
+  } else {
+    await post('/whatsapp/webhooks', { whatsapp_webhook: { kind: 'kapso', ...deseado } })
+  }
+  console.log('Webhook de proyecto listo.')
+}
+
 async function generarLink() {
   const customerId = (process.env.KAPSO_CUSTOMER_ID ?? '').trim()
   if (!customerId) {
@@ -255,17 +279,22 @@ async function conectar(phoneNumberId) {
     where site_id = ${SITE_ID}
   `
   await asegurarWebhook(phoneNumberId)
+  await asegurarWebhookDeProyecto()
   console.log(`Listo. Workflow ${workflowId}, modo ${config.mode}.`)
 }
 
 const argumento = process.argv[2]
 if (!API_KEY || !argumento) {
-  console.error('Uso: npm run whatsapp:setup -- link | <phone_number_id> (con KAPSO_API_KEY en .env.local)')
+  console.error('Uso: npm run whatsapp:setup -- link | proyecto | <phone_number_id> (con KAPSO_API_KEY en .env.local)')
   process.exit(1)
 }
 
 try {
-  await (argumento === 'link' ? generarLink() : conectar(argumento))
+  await (argumento === 'link'
+    ? generarLink()
+    : argumento === 'proyecto'
+      ? asegurarWebhookDeProyecto()
+      : conectar(argumento))
 } catch (error) {
   console.error(error.message)
   process.exit(1)

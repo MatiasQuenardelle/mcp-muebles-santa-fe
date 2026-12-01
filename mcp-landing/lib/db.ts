@@ -67,6 +67,16 @@ export interface ConversationRow {
   wa_phone: string | null
   ai_mode_override: ModoBot | null
   last_inbound_at: string | null
+  // "Te necesitan": el bot pasó el chat a una persona o se frenó.
+  needs_attention_at: string | null
+  needs_attention_reason: string | null
+  needs_attention_nota: string | null
+  // Seguimientos: lo que dejó el análisis de la IA.
+  lead_resumen: string | null
+  lead_temperatura: string | null
+  lead_estado: string | null
+  lead_proximo_paso: string | null
+  lead_seguir_el: string | null
 }
 
 // Quién mira el panel. Lo cumple el AdminUser de lib/session.ts; está acá
@@ -283,7 +293,9 @@ const CONVERSATION_COLUMNS = `
   follow_up_on::text as follow_up_on, follow_up_note, lost_reason, status_changed_at,
   assigned_to,
   (select u.name from admin_users u where u.id = conversations.assigned_to) as assigned_name,
-  wa_phone, ai_mode_override, last_inbound_at
+  wa_phone, ai_mode_override, last_inbound_at,
+  needs_attention_at, needs_attention_reason, needs_attention_nota,
+  lead_resumen, lead_temperatura, lead_estado, lead_proximo_paso, lead_seguir_el
 `
 
 // Se ignoran los chats de un solo mensaje sin teléfono: son rebotes. Los cargados
@@ -345,6 +357,7 @@ export async function listConversations(options: {
         or ($4 = 'con_telefono' and (phone is not null or card->>'telefono' is not null))
         or ($4 = 'mios' and assigned_to = $6::uuid)
         or ($4 = 'sin_asignar' and assigned_to is null)
+        or ($4 = 'te_necesitan' and needs_attention_at is not null)
       )
     order by last_message_at desc
     limit 300
@@ -631,6 +644,7 @@ export interface DashboardStats {
   seguimiento_hoy: number
   hoy: number
   whatsapp_hoy: number
+  te_necesitan: number
 }
 
 // Métricas pensadas para decidir qué hacer, no para describir: lo primero que
@@ -641,6 +655,7 @@ export async function getStats(viewer: Viewer): Promise<DashboardStats> {
     `
     select
       count(*) filter (where status = 'nuevo')::int as sin_contactar,
+      count(*) filter (where needs_attention_at is not null)::int as te_necesitan,
       count(*) filter (
         where follow_up_on <= ${TODAY} and status not in (${CLOSED_LIST})
       )::int as seguimiento_hoy,
@@ -661,7 +676,7 @@ export async function getStats(viewer: Viewer): Promise<DashboardStats> {
     [SITE_ID, scopeOf(viewer)]
   )) as unknown as DashboardStats[]
 
-  return rows[0] ?? { sin_contactar: 0, seguimiento_hoy: 0, hoy: 0, whatsapp_hoy: 0 }
+  return rows[0] ?? { sin_contactar: 0, seguimiento_hoy: 0, hoy: 0, whatsapp_hoy: 0, te_necesitan: 0 }
 }
 
 // Clics a WhatsApp desde una fecha, para las métricas del período.

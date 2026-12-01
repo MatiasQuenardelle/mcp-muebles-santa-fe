@@ -578,3 +578,39 @@ create table if not exists whatsapp_webhook_events (
   event       text,
   received_at timestamptz not null default now()
 );
+
+-- Seguimientos (2026-12-01), portado del panel de Nubera. La IA lee cada chat de
+-- WhatsApp ya enfriado y deja anotado cómo está la venta y cuándo volver a
+-- escribir (lead_*). La fecha y el mensaje que deja una persona (follow_up_at,
+-- follow_up_draft) le ganan a los de la IA. follow_up_on se sigue llenando con el
+-- día de follow_up_at para el filtro "Seguimiento hoy" y el tablero.
+alter table conversations add column if not exists last_outbound_at timestamptz;
+alter table conversations add column if not exists lead_resumen text;
+alter table conversations add column if not exists lead_temperatura text;
+alter table conversations add column if not exists lead_temperatura_duenio text;
+alter table conversations add column if not exists lead_estado text;
+alter table conversations add column if not exists lead_proximo_paso text;
+alter table conversations add column if not exists lead_seguir_el timestamptz;
+alter table conversations add column if not exists lead_analizado_at timestamptz;
+alter table conversations add column if not exists lead_basado_en_at timestamptz;
+alter table conversations add column if not exists lead_descartado_at timestamptz;
+alter table conversations add column if not exists lead_archivado_at timestamptz;
+alter table conversations add column if not exists follow_up_at timestamptz;
+alter table conversations add column if not exists follow_up_draft text;
+alter table conversations add column if not exists follow_up_set_at timestamptz;
+
+-- Último mensaje nuestro (bot o persona), para los chats que ya existían.
+update conversations c
+set last_outbound_at = m.ultimo
+from (
+  select conversation_id, max(created_at) as ultimo
+  from messages where role in ('assistant', 'human')
+  group by conversation_id
+) m
+where m.conversation_id = c.id and c.wa_phone is not null and c.last_outbound_at is null;
+
+-- "Te necesitan": el bot le pasó el chat a una persona o se frenó por un bucle.
+-- Se limpia cuando alguien contesta o toca "Ya lo atendí".
+alter table conversations add column if not exists needs_attention_at timestamptz;
+alter table conversations add column if not exists needs_attention_reason text;
+alter table conversations add column if not exists needs_attention_nota text;

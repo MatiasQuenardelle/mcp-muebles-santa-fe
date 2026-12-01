@@ -2,6 +2,7 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
+import { useEffect, useState } from 'react'
 import { gruposPara, navActiva, type RolNav } from '@/lib/gestion/nav'
 
 export default function AdminTabs({ rol }: { rol: RolNav }) {
@@ -9,6 +10,7 @@ export default function AdminTabs({ rol }: { rol: RolNav }) {
   const grupos = gruposPara(rol)
   const { grupo: activo, chip: chipActivo } = navActiva(ruta, rol)
   const chips = activo && ruta !== '/admin/mas' ? activo.chips : []
+  const vencidos = useVencidos(activo?.id === 'ventas', ruta)
 
   return (
     <nav className="mb-4 space-y-2" aria-label="Secciones del panel">
@@ -40,10 +42,34 @@ export default function AdminTabs({ rol }: { rol: RolNav }) {
               }`}
             >
               {chip.label}
+              {chip.href === '/admin/seguimientos' && vencidos > 0 ? (
+                <span className="ml-1 inline-block min-w-4 rounded-full bg-brand-green px-1 text-[10px] text-white">
+                  {vencidos}
+                </span>
+              ) : null}
             </Link>
           ))}
         </div>
       ) : null}
     </nav>
   )
+}
+
+/** Seguimientos que vencen ahora o en la próxima media hora (solo en Ventas). */
+function useVencidos(activo: boolean, ruta: string): number {
+  const [vencidos, setVencidos] = useState(0)
+  useEffect(() => {
+    if (!activo) return
+    let vivo = true
+    fetch('/api/admin/seguimientos')
+      .then((response) => (response.ok ? response.json() : null))
+      .then((data: { vencidos?: number } | null) => {
+        if (vivo && typeof data?.vencidos === 'number') setVencidos(data.vencidos)
+      })
+      .catch(() => undefined)
+    return () => {
+      vivo = false
+    }
+  }, [activo, ruta])
+  return vencidos
 }

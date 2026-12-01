@@ -11,6 +11,9 @@ export const KAPSO_WEBHOOK_EVENTS = [
   'whatsapp.message.failed',
 ] as const
 
+// Por el webhook de proyecto: los eventos de workflow no llegan al del número.
+export const KAPSO_PROJECT_WEBHOOK_EVENTS = ['workflow.execution.handoff'] as const
+
 export function iguales(a: string, b: string): boolean {
   const left = Buffer.from(a, 'utf8')
   const right = Buffer.from(b, 'utf8')

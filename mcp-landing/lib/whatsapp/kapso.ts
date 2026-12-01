@@ -46,6 +46,14 @@ export async function enviarTexto(
   return result.messages?.[0]?.id ?? null
 }
 
+/** El teléfono de una charla de Kapso (los eventos de workflow solo traen su id). */
+export async function telefonoDeConversacion(conversationId: string): Promise<string | null> {
+  const { data } = await kapso<{ data: { phone_number?: string } }>(
+    `/platform/v1/whatsapp/conversations/${encodeURIComponent(conversationId)}`
+  )
+  return soloDigitos(data.phone_number) ?? null
+}
+
 async function conversacionActiva(phoneNumberId: string, phone: string): Promise<string | null> {
   const { data } = await kapso<{ data: Array<{ id: string; phone_number: string }> }>(
     `/platform/v1/whatsapp/conversations?phone_number_id=${phoneNumberId}&status=active&per_page=100`

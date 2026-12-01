@@ -119,9 +119,11 @@ export type ConversationFilter =
   | 'con_telefono'
   | 'mios'
   | 'sin_asignar'
+  | 'te_necesitan'
 
 export const CONVERSATION_FILTERS: ConversationFilter[] = [
   'todas',
+  'te_necesitan',
   'mios',
   'sin_asignar',
   'no_leidas',
@@ -140,6 +142,7 @@ export const FILTER_LABELS: Record<ConversationFilter, string> = {
   con_telefono: 'Con teléfono',
   mios: 'Míos',
   sin_asignar: 'Sin asignar',
+  te_necesitan: 'Te necesitan',
 }
 
 export function parseFilter(value: string | undefined): ConversationFilter {
