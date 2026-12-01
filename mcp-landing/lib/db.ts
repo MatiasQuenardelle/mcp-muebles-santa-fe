@@ -684,21 +684,44 @@ export interface WhatsAppClickRow {
   page: string | null
   source: string
   attribution: Record<string, unknown> | null
+  // La conversación de WhatsApp que arrancó justo después del clic, si la hay.
+  conversation_id: string | null
+  contact_name: string | null
+  assigned_name: string | null
+  // false si el contacto es de otra vendedora: se muestra, pero sin link.
+  can_open: boolean
 }
 
 /**
- * Clics a los CTA de WhatsApp del sitio público. No pasan por el chatbot, así
- * que no tienen conversación ni nombre: lo único que aportan es de dónde vino
- * la persona, para poder cruzarlo por hora con el mensaje que le llega al
- * WhatsApp del dueño.
+ * Clics a los CTA de WhatsApp del sitio público. El clic en sí no trae número,
+ * pero el botón abre el WhatsApp del bot: se empareja con la conversación cuyo
+ * primer mensaje de la persona llegó entre 1 minuto antes y 15 después del
+ * clic (el más cercano). Sin coincidencia, la persona no llegó a escribir o
+ * escribió a otro número.
  */
-export async function listWhatsAppClicks(limit = 100): Promise<WhatsAppClickRow[]> {
+export async function listWhatsAppClicks(viewer: Viewer, limit = 100): Promise<WhatsAppClickRow[]> {
   const sql = db()
+  const scope = scopeOf(viewer)
   const rows = (await sql`
-    select id, created_at, page, source, attribution
-    from leads
-    where site_id = ${SITE_ID} and source like 'whatsapp:%'
-    order by created_at desc
+    select l.id, l.created_at, l.page, l.source, l.attribution,
+      m.id as conversation_id, m.name as contact_name,
+      (select u.name from admin_users u where u.id = m.assigned_to) as assigned_name,
+      (m.id is not null and (${scope}::uuid is null or m.assigned_to is null
+        or m.assigned_to = ${scope}::uuid)) as can_open
+    from leads l
+    left join lateral (
+      select c.id, c.name, c.assigned_to, min(ms.created_at) as first_in
+      from conversations c
+      join messages ms on ms.conversation_id = c.id and ms.role = 'user'
+        and ms.created_at between l.created_at - interval '1 minute'
+                              and l.created_at + interval '15 minutes'
+      where c.site_id = l.site_id and c.source = 'whatsapp' and not c.is_demo
+      group by c.id
+      order by first_in
+      limit 1
+    ) m on true
+    where l.site_id = ${SITE_ID} and l.source like 'whatsapp:%'
+    order by l.created_at desc
     limit ${limit}
   `) as unknown as WhatsAppClickRow[]
   return rows

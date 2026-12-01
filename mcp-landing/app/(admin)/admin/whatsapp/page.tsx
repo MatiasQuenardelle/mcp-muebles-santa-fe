@@ -1,8 +1,9 @@
+import Link from 'next/link'
 import AdminHeader from '@/components/admin/AdminHeader'
 import BotGeneral from '@/components/admin/whatsapp/BotGeneral'
 import { formatDateTime, formatRelative, originLabel } from '@/lib/adminFormat'
 import { requireAdminPage } from '@/lib/adminSession'
-import { isDatabaseConfigured, listWhatsAppClicks } from '@/lib/db'
+import { isDatabaseConfigured, listWhatsAppClicks, type WhatsAppClickRow } from '@/lib/db'
 import { leerConfig } from '@/lib/whatsapp/db'
 
 export const dynamic = 'force-dynamic'
@@ -12,7 +13,7 @@ export const metadata = { title: 'WhatsApp · Panel MCP' }
 export default async function WhatsAppPage() {
   const user = await requireAdminPage()
 
-  const clicks = isDatabaseConfigured() ? await listWhatsAppClicks() : []
+  const clicks = isDatabaseConfigured() ? await listWhatsAppClicks(user) : []
   const bot = user.role === 'owner' && isDatabaseConfigured() ? await leerConfig() : null
 
   return (
@@ -31,9 +32,9 @@ export default async function WhatsAppPage() {
       ) : (
         <>
           <p className="text-xs text-brand-muted mb-3">
-            Estas personas te escribieron directo por WhatsApp, sin pasar por el chat de la web. No
-            queda su número acá: cruzá la hora con el mensaje que te llegó para saber de dónde vino, y
-            cargalo con <strong>+ Nuevo</strong> (origen WhatsApp) para seguirlo.
+            Cada clic que terminó en un mensaje al WhatsApp del bot lleva a esa conversación. Los que
+            dicen <strong>sin mensaje</strong> no llegaron a escribir o escribieron a otro número: si te
+            llegó por otro lado, cargalo con <strong>+ Nuevo</strong> (origen WhatsApp).
           </p>
           <ul className="space-y-2">
             {clicks.map((click) => (
@@ -56,12 +57,36 @@ export default async function WhatsAppPage() {
                   <span aria-hidden>·</span>
                   <span>{placementLabel(click.source)}</span>
                 </div>
+                <ClickContact click={click} />
               </li>
             ))}
           </ul>
         </>
       )}
     </main>
+  )
+}
+
+function ClickContact({ click }: { click: WhatsAppClickRow }) {
+  if (!click.conversation_id) {
+    return <p className="text-[11px] text-brand-muted mt-1.5">Sin mensaje</p>
+  }
+  const name = click.contact_name ?? 'Contacto sin nombre'
+  if (!click.can_open) {
+    return (
+      <p className="text-[11px] text-brand-muted mt-1.5">
+        Escribió {name} · lo atiende {click.assigned_name ?? 'otra persona'}
+      </p>
+    )
+  }
+  return (
+    <Link
+      href={`/admin?c=${click.conversation_id}`}
+      className="inline-block mt-1.5 text-xs font-semibold text-brand-dark underline underline-offset-2"
+    >
+      Abrir conversación con {name}
+      {click.assigned_name ? ` · ${click.assigned_name}` : ''}
+    </Link>
   )
 }
 
