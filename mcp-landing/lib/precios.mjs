@@ -148,14 +148,15 @@ export const tiras = (/** @type {number} */ largo, /** @type {number} */ metrosT
 export const pesos = (monto) => `$${monto.toLocaleString('es-AR')}`
 
 // ── Placares (/placares) ──
-// Lista de Marcelo del 2026-11-27 (18:59): $800.000 por metro cúbico
-// (ancho × alto × profundidad, en metros). Ej.: 2,00 × 2,40 × 0,60 = 2,88 m³ = $2.304.000.
+// Precio por metro cúbico (ancho × alto × profundidad, en metros): $800.000 de la lista
+// de Marcelo del 2026-11-27, bajado a $670.000 el 2026-12-01.
+// Ej.: 2,00 × 2,40 × 0,60 = 2,88 m³ = $1.929.600.
 // Es de referencia: el tipo de puerta, la distribución interior y las terminaciones
 // se afinan al cotizar formalmente.
 
 /** Medidas en cm: [mínimo, máximo, paso, inicial]. */
 export const PLACARES = {
-  precioM3: 800000,
+  precioM3: 670000,
   ancho: { min: 60, max: 400, paso: 10, inicial: 200 },
   alto: { min: 180, max: 280, paso: 5, inicial: 240 },
   profundidad: { min: 40, max: 70, paso: 5, inicial: 60 },
