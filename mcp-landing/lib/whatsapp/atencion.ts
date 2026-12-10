@@ -5,7 +5,17 @@
 export const MOTIVOS_ATENCION = {
   handoff: 'El bot pasó el chat a una persona',
   bucle: 'Se frenó el bot: parecía otro bot',
+  llamada: 'Pidió que lo llamen: llamar, registrar y cerrar',
 } as const
+
+/**
+ * El bot sacó la franja para llamar al cliente: el motivo del handoff empieza con
+ * "LLAMADA:" (lo pide el prompt). Devuelve lo que sigue, o null si no es eso.
+ */
+export function pedidoDeLlamada(reason: string | undefined): string | null {
+  const match = reason?.match(/^\s*\**\s*llamada\s*\**\s*:\s*([\s\S]+)/i)
+  return match ? recortar(match[1]) || null : null
+}
 
 export interface HandoffKapso {
   workflowId: string

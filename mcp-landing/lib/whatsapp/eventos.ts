@@ -1,10 +1,11 @@
 // Server-only: qué hace el CRM con cada evento del webhook de Kapso.
 
 import { addActivity } from '@/lib/db'
-import { MOTIVOS_ATENCION, esHandoffDeRuteo, leerHandoff, recortar } from './atencion'
+import { MOTIVOS_ATENCION, esHandoffDeRuteo, leerHandoff, pedidoDeLlamada, recortar } from './atencion'
 import { pausarPorIntervencionHumana } from './control'
 import {
   actualizarEstado,
+  agendarLlamada,
   buscarOCrearContacto,
   contactoPorTelefono,
   contarEntrantesRecientes,
@@ -108,6 +109,16 @@ async function procesarHandoff(payload: Record<string, unknown>, config: ConfigW
   const phone = await telefonoDeConversacion(handoff.conversationId)
   const contacto = phone ? await contactoPorTelefono(phone) : null
   if (!contacto || modoEfectivo(config.mode, contacto.ai_mode_override) !== 'AUTO') {
+    return
+  }
+  const llamada = pedidoDeLlamada(handoff.reason)
+  if (llamada) {
+    // Tarea para la vendedora asignada: queda en "Te necesitan" y en el
+    // seguimiento de hoy hasta que llame y lo registre.
+    await agendarLlamada(contacto.id, llamada)
+    if (await marcarAtencion(contacto.id, MOTIVOS_ATENCION.llamada, llamada)) {
+      await addActivity(contacto.id, 'nota', `El cliente pidió que lo llamen: ${llamada}`, null)
+    }
     return
   }
   const nota = handoff.reason ? recortar(handoff.reason) : null

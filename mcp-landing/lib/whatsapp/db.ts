@@ -303,6 +303,17 @@ export async function marcarAtencion(id: string, motivo: string, nota: string | 
   return rows.length > 0
 }
 
+/** El bot sacó la franja para llamar al cliente: seguimiento para hoy con la franja. */
+export async function agendarLlamada(id: string, franja: string): Promise<void> {
+  const sql = db()
+  await sql`
+    update conversations
+    set follow_up_on = (now() at time zone 'America/Argentina/Buenos_Aires')::date,
+        follow_up_note = ${`Llamar: ${franja}`}
+    where id = ${id}::uuid
+  `
+}
+
 /** Contestó una persona (o tocó "Ya lo atendí"): solo limpia si fue después de la marca. */
 export async function limpiarAtencion(id: string, desde?: Date): Promise<void> {
   const sql = db()

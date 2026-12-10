@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { cuando, diasDelSelector, filtrar, ordenar, principioDeMes, aInstante, partesLocales } from '../lib/seguimientos/lista.ts'
 import { isDue, isDueSoon, type Lead } from '../lib/seguimientos/vencimientos.ts'
-import { esHandoffDeRuteo, leerHandoff } from '../lib/whatsapp/atencion.ts'
+import { esHandoffDeRuteo, leerHandoff, pedidoDeLlamada } from '../lib/whatsapp/atencion.ts'
 
 const now = new Date('2026-12-02T13:00:00Z') // miércoles 10:00 en Santa Fe
 const hace = (horas: number) => new Date(now.getTime() - horas * 3_600_000).toISOString()
@@ -92,4 +92,12 @@ test('handoff de Kapso: se lee el evento y se ignora el del nodo de ruteo', () =
   assert.equal(leerHandoff({ workflow_id: 'wf' }), null)
   assert.equal(esHandoffDeRuteo('action_step'), true)
   assert.equal(esHandoffDeRuteo('agent_tool'), false)
+})
+
+test('el bot sacó la franja para llamar', () => {
+  assert.equal(pedidoDeLlamada('LLAMADA: hoy de 17 a 19 hs. Cocina en L'), 'hoy de 17 a 19 hs. Cocina en L')
+  assert.equal(pedidoDeLlamada('  **Llamada**:  mañana a la tarde\n'), 'mañana a la tarde')
+  assert.equal(pedidoDeLlamada('Quiere hablar con Marcelo'), null)
+  assert.equal(pedidoDeLlamada('LLAMADA:   '), null)
+  assert.equal(pedidoDeLlamada(undefined), null)
 })
