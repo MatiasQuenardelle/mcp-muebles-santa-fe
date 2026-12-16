@@ -1,3 +1,4 @@
+import { AvisosBanner } from '@/components/admin/AvisosCelular'
 import InicioEmpleado from '@/components/admin/tablero/InicioEmpleado'
 import TableroDueno from '@/components/admin/tablero/TableroDueno'
 import { requireAdminPage } from '@/lib/adminSession'
@@ -11,9 +12,14 @@ export default async function HomePage({ searchParams }: { searchParams: { p?: s
   // y sería un bucle.
   const user = await requireAdminPage()
 
-  return user.role === 'owner' ? (
-    <TableroDueno user={user} periodoUrl={searchParams.p} />
-  ) : (
-    <InicioEmpleado user={user} periodoUrl={searchParams.p} />
+  return (
+    <>
+      <AvisosBanner puedeCerrar={user.role === 'owner'} />
+      {user.role === 'owner' ? (
+        <TableroDueno user={user} periodoUrl={searchParams.p} />
+      ) : (
+        <InicioEmpleado user={user} periodoUrl={searchParams.p} />
+      )}
+    </>
   )
 }

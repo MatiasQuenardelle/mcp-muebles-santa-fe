@@ -46,41 +46,6 @@ export async function enviarTexto(
   return result.messages?.[0]?.id ?? null
 }
 
-/**
- * Plantilla aprobada por Meta: lo único que se puede mandar fuera de las 24 h.
- * `cuerpo` son los {{n}} del texto en orden; `boton` el sufijo del botón de link.
- */
-export async function enviarPlantilla(
-  phoneNumberId: string,
-  to: string,
-  plantilla: { nombre: string; idioma: string; cuerpo: string[]; boton?: string }
-): Promise<string | null> {
-  const components: unknown[] = [
-    { type: 'body', parameters: plantilla.cuerpo.map((text) => ({ type: 'text', text })) },
-  ]
-  if (plantilla.boton) {
-    components.push({
-      type: 'button',
-      sub_type: 'url',
-      index: '0',
-      parameters: [{ type: 'text', text: plantilla.boton }],
-    })
-  }
-  const result = await kapso<{ messages?: Array<{ id: string }> }>(
-    `/meta/whatsapp/${META_API}/${phoneNumberId}/messages`,
-    {
-      method: 'POST',
-      body: JSON.stringify({
-        messaging_product: 'whatsapp',
-        to,
-        type: 'template',
-        template: { name: plantilla.nombre, language: { code: plantilla.idioma }, components },
-      }),
-    }
-  )
-  return result.messages?.[0]?.id ?? null
-}
-
 /** El teléfono de una charla de Kapso (los eventos de workflow solo traen su id). */
 export async function telefonoDeConversacion(conversationId: string): Promise<string | null> {
   const { data } = await kapso<{ data: { phone_number?: string } }>(

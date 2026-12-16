@@ -22,7 +22,7 @@ export default async function UsersPage() {
     lastLoginAt: row.last_login_at,
     openSessions: row.open_sessions,
     totpEnabled: row.totp_enabled,
-    phone: row.phone,
+    pushDevices: row.push_devices,
     isSelf: row.id === owner.id,
   }))
 

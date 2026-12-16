@@ -6,8 +6,6 @@ import {
   describirCliente,
   enHorario,
   minutosHabiles,
-  paraPlantilla,
-  primerNombre,
   sinAtenderDemasiado,
 } from '../lib/avisos/reglas.ts'
 
@@ -39,11 +37,8 @@ test('el domingo no cuenta', () => {
   assert.equal(minutosHabiles(sf('2026-12-19T19:00'), sf('2026-12-21T11:00')), 180)
 })
 
-test('textos para la plantilla', () => {
+test('cómo se nombra al cliente en el aviso', () => {
   assert.equal(describirCliente('Laura Gómez', '5493424567890'), 'Laura Gómez (342 456-7890)')
   assert.equal(describirCliente(null, '543424567890'), '342 456-7890')
   assert.equal(describirCliente('  ', null), 'sin nombre')
-  assert.equal(primerNombre('Julieta  Pérez'), 'Julieta')
-  assert.equal(paraPlantilla('a\nb\t c     d'), 'a b c d')
-  assert.equal(paraPlantilla('x'.repeat(10), 5), 'xxxx…')
 })

@@ -65,20 +65,6 @@ function formatearTelefono(telefono: string | null): string | null {
   return digitos
 }
 
-/** Primer nombre, para el saludo. */
-export function primerNombre(nombre: string): string {
-  return nombre.trim().split(/\s+/)[0] || nombre
-}
-
-/**
- * Meta rechaza parámetros de plantilla con saltos de línea, tabs o más de 4
- * espacios seguidos.
- */
-export function paraPlantilla(texto: string, max = 200): string {
-  const limpio = texto.replace(/[\n\r\t]+/g, ' ').replace(/ {2,}/g, ' ').trim()
-  return limpio.length > max ? `${limpio.slice(0, max - 1)}…` : limpio
-}
-
 export const MOTIVOS = {
   nuevo: 'te asignaron un cliente nuevo',
   llamada: (franja: string) => `un cliente pidió que lo llamen (${franja})`,

@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import AccountPanel from '@/components/admin/AccountPanel'
 import AdminHeader from '@/components/admin/AdminHeader'
+import { AvisosCuenta } from '@/components/admin/AvisosCelular'
 import { requireAdminPage } from '@/lib/adminSession'
 
 export const dynamic = 'force-dynamic'
@@ -30,6 +31,8 @@ export default async function AccountPage() {
           </span>
         </Link>
       ) : null}
+
+      <AvisosCuenta />
 
       <AccountPanel totpEnabled={user.totp_enabled} />
     </main>

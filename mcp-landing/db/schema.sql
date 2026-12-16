@@ -649,11 +649,8 @@ alter table conversations add column if not exists needs_attention_at timestampt
 alter table conversations add column if not exists needs_attention_reason text;
 alter table conversations add column if not exists needs_attention_nota text;
 
--- Avisos al equipo por WhatsApp (2026-12-16). Cada persona del panel puede tener
--- un celular: ahí le llega, desde el número del negocio, el aviso de lead nuevo,
--- de pedido de llamada y de lead sin atender (lib/avisos). Sin celular, no le
--- llega nada. Los mensajes que entran o salen hacia estos números no son de
--- clientes: el webhook los ignora y el bot no les contesta.
+-- Avisos al equipo (2026-12-16). admin_users.phone quedó sin uso: los avisos
+-- salen por Web Push (push_subscriptions, más abajo), no por WhatsApp.
 alter table admin_users add column if not exists phone text;
 
 -- assigned_at: desde cuándo lo tiene la persona actual (cuenta el reloj de "sin
@@ -693,3 +690,18 @@ drop trigger if exists conversations_reparto_marca on conversations;
 create trigger conversations_reparto_marca
   before insert or update on conversations
   for each row execute function marcar_asignacion();
+
+-- Avisos al celular (Web Push, 2026-12-16), como en el panel de Nubera. Una fila
+-- por celular donde la persona tocó "Activar avisos". Si el servicio de push dice
+-- que ya no existe (404/410), se borra. Reemplaza a los avisos por WhatsApp, que
+-- cobraban por mensaje: admin_users.phone queda sin uso.
+create table if not exists push_subscriptions (
+  id              bigserial   primary key,
+  user_id         uuid        not null references admin_users(id) on delete cascade,
+  endpoint        text        not null unique,
+  p256dh          text        not null,
+  auth            text        not null,
+  created_at      timestamptz not null default now(),
+  last_success_at timestamptz
+);
+create index if not exists push_subscriptions_user_idx on push_subscriptions (user_id);

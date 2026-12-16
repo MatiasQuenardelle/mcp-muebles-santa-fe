@@ -9,7 +9,6 @@ import {
   setTotp,
   updateUser,
 } from '@/lib/session'
-import { telefonoCanonico } from '@/lib/whatsapp/telefono'
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -19,7 +18,6 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 //   logout        -> cierra todas sus sesiones
 //   reset-totp    -> le apaga la verificación en dos pasos (perdió el celular)
 //   role          -> owner | user
-//   phone         -> celular para los avisos por WhatsApp (vacío lo borra)
 export async function POST(request: Request, { params }: { params: { id: string } }) {
   const owner = await requireOwner(request)
   if (!owner) {
@@ -73,18 +71,6 @@ export async function POST(request: Request, { params }: { params: { id: string 
       }
       await updateUser(target.id, { role: body.role })
       return NextResponse.json({ ok: true })
-    case 'phone': {
-      const raw = typeof body.phone === 'string' ? body.phone.trim() : ''
-      const canonico = raw ? telefonoCanonico(raw) : null
-      if (raw && (!canonico || canonico.length !== 10)) {
-        return NextResponse.json(
-          { error: 'Poné el celular con característica, por ejemplo 342 456-7890.' },
-          { status: 400 }
-        )
-      }
-      await updateUser(target.id, { phone: canonico })
-      return NextResponse.json({ ok: true })
-    }
     default:
       return NextResponse.json({ error: 'Acción inválida.' }, { status: 400 })
   }

@@ -1,4 +1,4 @@
-// Server-only: avisos al equipo por WhatsApp, desde el número del negocio.
+// Server-only: avisos al celular del equipo (Web Push, gratis; lib/push).
 //   - Lead nuevo: a quien le cayó (en horario; fuera de horario espera a las 9).
 //   - Pedido de llamada: a quien tiene el lead, en el momento.
 //   - Lead sin atender HORAS_SIN_ATENDER horas de trabajo: pasa a otra vendedora
@@ -6,36 +6,21 @@
 //     se avisa a los dueños (no rebota entre vendedoras).
 // Lo corren el webhook de WhatsApp (al toque) y /api/avisos (cada 10 minutos,
 // desde GitHub Actions), así un lead de la web tampoco se queda sin aviso.
-// Solo recibe avisos quien tiene celular cargado en Usuarios.
+// Solo recibe avisos quien tocó "Activar avisos" en el panel desde su celular.
 
 import { addActivity, db, SITE_ID } from '@/lib/db'
-import { leerConfig } from '@/lib/whatsapp/db'
-import { enviarPlantilla } from '@/lib/whatsapp/kapso'
-import { telefonoCanonico } from '@/lib/whatsapp/telefono'
+import { avisarAlCelular } from '@/lib/push/servidor'
 import {
   HORAS_SIN_ATENDER,
   MOTIVOS,
   describirCliente,
   enHorario,
-  paraPlantilla,
-  primerNombre,
   sinAtenderDemasiado,
 } from './reglas'
-
-const PLANTILLA = { nombre: 'aviso_panel_mcp', idioma: 'es_AR' }
 
 interface Persona {
   id: string
   name: string
-  phone: string | null
-  role: 'owner' | 'user'
-}
-
-/** 549 + área + número: como WhatsApp identifica a un celular argentino. */
-function numeroWhatsapp(phone: string): string | null {
-  const canonico = telefonoCanonico(phone)
-  if (!canonico) return null
-  return canonico.length === 10 ? `549${canonico}` : canonico
 }
 
 async function avisar(
@@ -44,28 +29,21 @@ async function avisar(
   cliente: string,
   conversationId: string
 ): Promise<boolean> {
-  const to = persona.phone ? numeroWhatsapp(persona.phone) : null
-  if (!to) return false
-  const config = await leerConfig()
-  if (!config.phone_number_id) return false
-  try {
-    await enviarPlantilla(config.phone_number_id, to, {
-      ...PLANTILLA,
-      cuerpo: [paraPlantilla(primerNombre(persona.name), 60), paraPlantilla(motivo), paraPlantilla(cliente)],
-      boton: conversationId,
-    })
-    return true
-  } catch (error) {
-    console.error(`[avisos] No se pudo avisar a ${persona.name}`, error)
-    return false
-  }
+  // "te asignaron un cliente nuevo" → "Te asignaron un cliente nuevo"
+  const title = motivo.charAt(0).toUpperCase() + motivo.slice(1)
+  const llegaron = await avisarAlCelular(persona.id, {
+    title,
+    body: `${cliente} · Tocá para abrirlo`,
+    url: `/admin?c=${conversationId}`,
+    tag: conversationId,
+  })
+  return llegaron > 0
 }
 
 async function duenios(): Promise<Persona[]> {
   const sql = db()
   return (await sql`
-    select id, name, phone, role from admin_users
-    where active and role = 'owner' and phone is not null
+    select id, name from admin_users where active and role = 'owner'
   `) as Persona[]
 }
 
@@ -76,28 +54,6 @@ async function avisarADuenios(motivo: string, cliente: string, conversationId: s
 }
 
 // ---------------------------------------------------------------------------
-// Números del equipo: no son clientes
-// ---------------------------------------------------------------------------
-
-let telefonosEquipo: { hasta: number; lista: string[] } | null = null
-
-/** El webhook y el bot ignoran estos números (los avisos salen hacia ellos). */
-export async function esTelefonoDelEquipo(phone: string): Promise<boolean> {
-  if (!telefonosEquipo || telefonosEquipo.hasta < Date.now()) {
-    const sql = db()
-    const rows = (await sql`select phone from admin_users where phone is not null`) as Array<{
-      phone: string
-    }>
-    telefonosEquipo = {
-      hasta: Date.now() + 60_000,
-      lista: rows.map((row) => telefonoCanonico(row.phone)).filter((p): p is string => Boolean(p)),
-    }
-  }
-  const buscado = telefonoCanonico(phone)
-  return buscado !== null && telefonosEquipo.lista.includes(buscado)
-}
-
-// ---------------------------------------------------------------------------
 // Pedido de llamada
 // ---------------------------------------------------------------------------
 
@@ -105,7 +61,7 @@ export async function avisarLlamada(conversationId: string, franja: string): Pro
   const sql = db()
   const rows = (await sql`
     select c.name, coalesce(c.wa_phone, c.phone) as phone,
-           u.id as uid, u.name as uname, u.phone as uphone, u.role as urole
+           u.id as uid, u.name as uname
     from conversations c
     left join admin_users u on u.id = c.assigned_to and u.active
     where c.id = ${conversationId}::uuid
@@ -114,18 +70,15 @@ export async function avisarLlamada(conversationId: string, franja: string): Pro
     phone: string | null
     uid: string | null
     uname: string | null
-    uphone: string | null
-    urole: 'owner' | 'user' | null
   }>
   const row = rows[0]
   if (!row) return
   const cliente = describirCliente(row.name, row.phone)
   const motivo = MOTIVOS.llamada(franja)
-  if (row.uid && row.uphone) {
-    await avisar({ id: row.uid, name: row.uname ?? '', phone: row.uphone, role: row.urole ?? 'user' }, motivo, cliente, conversationId)
+  if (row.uid && (await avisar({ id: row.uid, name: row.uname ?? '' }, motivo, cliente, conversationId))) {
     return
   }
-  // Nadie a cargo (o sin celular): que se entere el dueño.
+  // Nadie a cargo (o no activó los avisos): que se entere el dueño.
   await avisarADuenios(motivo, cliente, conversationId)
 }
 
@@ -169,20 +122,18 @@ async function avisarLeadsNuevos(): Promise<number> {
       and not c.is_demo
       and coalesce(c.wa_phone, c.phone) is not null
     returning c.id, c.name, coalesce(c.wa_phone, c.phone) as phone,
-              u.id as uid, u.name as uname, u.phone as uphone, u.role as urole
+              u.id as uid, u.name as uname
   `) as Array<{
     id: string
     name: string | null
     phone: string | null
     uid: string
     uname: string
-    uphone: string | null
-    urole: 'owner' | 'user'
   }>
 
   let enviados = 0
   for (const row of rows) {
-    const persona = { id: row.uid, name: row.uname, phone: row.uphone, role: row.urole }
+    const persona = { id: row.uid, name: row.uname }
     if (await avisar(persona, MOTIVOS.nuevo, describirCliente(row.name, row.phone), row.id)) {
       enviados++
     }
@@ -283,7 +234,7 @@ async function alarmar(lead: Candidato): Promise<boolean> {
 async function otraVendedora(actual: string): Promise<Persona | null> {
   const sql = db()
   const rows = (await sql`
-    select u.id, u.name, u.phone, u.role
+    select u.id, u.name
     from admin_users u
     where u.active and u.role = 'user' and u.password_hash is not null
       and u.id <> ${actual}::uuid
