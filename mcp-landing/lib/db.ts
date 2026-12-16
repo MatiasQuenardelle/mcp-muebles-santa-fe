@@ -411,7 +411,10 @@ export async function assignConversation(
   const sql = db()
   const rows = (await sql`
     update conversations
-    set assigned_to = ${assigneeId}::uuid
+    set assigned_to = ${assigneeId}::uuid,
+        -- Quien se lo toma no necesita que le avisen por WhatsApp.
+        aviso_asignacion_at = case when ${assigneeId}::uuid = ${actorId}::uuid
+                                   then now() else aviso_asignacion_at end
     where id = ${id}::uuid and site_id = ${SITE_ID}
       and assigned_to is distinct from ${assigneeId}::uuid
     returning (select name from admin_users where id = ${assigneeId}::uuid) as assignee
@@ -600,12 +603,13 @@ export async function createManualLead(input: {
     sql`
       insert into conversations (
         id, site_id, source, name, phone, email, zona, project, amount, status,
-        follow_up_on, message_count, last_read_at, status_changed_at, assigned_to
+        follow_up_on, message_count, last_read_at, status_changed_at, assigned_to,
+        aviso_asignacion_at
       )
       values (
         ${id}::uuid, ${SITE_ID}, ${input.source}, ${input.name}, ${input.phone},
         ${input.email}, ${input.zona}, ${input.project}, ${input.amount}, ${input.status},
-        ${input.follow_up_on}::date, 0, now(), now(), ${input.userId}::uuid
+        ${input.follow_up_on}::date, 0, now(), now(), ${input.userId}::uuid, now()
       )
     `,
     sql`

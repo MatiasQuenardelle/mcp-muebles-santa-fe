@@ -303,13 +303,14 @@ export interface AdminUserListRow extends AdminUser {
   created_at: string
   last_login_at: string | null
   open_sessions: number
+  phone: string | null
 }
 
 export async function listUsers(): Promise<AdminUserListRow[]> {
   const sql = db()
   const rows = await sql.query(`
     select ${USER_COLUMNS}, u.active, (u.password_hash is not null) as has_password,
-           u.created_at, u.last_login_at,
+           u.created_at, u.last_login_at, u.phone,
            (select max(expires_at) from admin_invites
              where user_id = u.id and used_at is null and expires_at > now()) as invite_expires_at,
            (select count(*)::int from admin_sessions
@@ -348,9 +349,12 @@ export async function createUser(input: {
 
 export async function updateUser(
   userId: string,
-  fields: { active?: boolean; role?: AdminRole; name?: string }
+  fields: { active?: boolean; role?: AdminRole; name?: string; phone?: string | null }
 ): Promise<void> {
   const sql = db()
+  if (fields.phone !== undefined) {
+    await sql`update admin_users set phone = ${fields.phone} where id = ${userId}::uuid`
+  }
   if (fields.active !== undefined) {
     await sql`update admin_users set active = ${fields.active} where id = ${userId}::uuid`
     if (!fields.active) {

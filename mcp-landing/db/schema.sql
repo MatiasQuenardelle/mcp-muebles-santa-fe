@@ -579,6 +579,40 @@ create table if not exists whatsapp_webhook_events (
   received_at timestamptz not null default now()
 );
 
+-- Reparto automático de leads (2026-11-20). Cada contacto nuevo queda asignado a
+-- una vendedora (rol user, activa y con contraseña): la que menos leads recibió en
+-- los últimos 30 días. Así ninguna contesta un lead de otra. Se asigna recién
+-- cuando el contacto pasa a ser visible en el panel (mismo criterio que VISIBLE
+-- en lib/db.ts): un chat de la web que no pasó del primer mensaje no cuenta.
+-- Si el dueño lo desasigna a mano, no se vuelve a asignar solo. Sin vendedoras
+-- activas queda sin asignar, como antes.
+create or replace function asignar_lead_nuevo() returns trigger
+language plpgsql as $$
+begin
+  if new.assigned_to is not null or new.is_demo
+     or not (new.message_count > 1 or new.phone is not null or new.source <> 'chat') then
+    return new;
+  end if;
+  if tg_op = 'UPDATE'
+     and (old.message_count > 1 or old.phone is not null or old.source <> 'chat') then
+    return new;
+  end if;
+  select u.id into new.assigned_to
+  from admin_users u
+  where u.active and u.role = 'user' and u.password_hash is not null
+  order by (
+    select count(*) from conversations c
+    where c.assigned_to = u.id and c.started_at > now() - interval '30 days'
+  ), random()
+  limit 1;
+  return new;
+end $$;
+
+drop trigger if exists conversations_reparto on conversations;
+create trigger conversations_reparto
+  before insert or update of message_count, phone, source on conversations
+  for each row execute function asignar_lead_nuevo();
+
 -- Seguimientos (2026-12-01), portado del panel de Nubera. La IA lee cada chat de
 -- WhatsApp ya enfriado y deja anotado cómo está la venta y cuándo volver a
 -- escribir (lead_*). La fecha y el mensaje que deja una persona (follow_up_at,
@@ -614,3 +648,48 @@ where m.conversation_id = c.id and c.wa_phone is not null and c.last_outbound_at
 alter table conversations add column if not exists needs_attention_at timestamptz;
 alter table conversations add column if not exists needs_attention_reason text;
 alter table conversations add column if not exists needs_attention_nota text;
+
+-- Avisos al equipo por WhatsApp (2026-12-16). Cada persona del panel puede tener
+-- un celular: ahí le llega, desde el número del negocio, el aviso de lead nuevo,
+-- de pedido de llamada y de lead sin atender (lib/avisos). Sin celular, no le
+-- llega nada. Los mensajes que entran o salen hacia estos números no son de
+-- clientes: el webhook los ignora y el bot no les contesta.
+alter table admin_users add column if not exists phone text;
+
+-- assigned_at: desde cuándo lo tiene la persona actual (cuenta el reloj de "sin
+-- atender"). aviso_asignacion_at: cuándo se le avisó; null = aviso pendiente.
+-- sin_atender_at: la última vez que saltó la alarma de lead sin atender.
+alter table conversations add column if not exists assigned_at timestamptz;
+alter table conversations add column if not exists aviso_asignacion_at timestamptz;
+alter table conversations add column if not exists sin_atender_at timestamptz;
+
+-- Los leads que ya estaban asignados arrancan limpios: sin aviso ni alarma.
+update conversations
+set assigned_at = started_at, aviso_asignacion_at = now(), sin_atender_at = now()
+where assigned_to is not null and assigned_at is null;
+
+-- Corre después de conversations_reparto (los BEFORE van por orden alfabético),
+-- así ve también la asignación automática. Cambiar de responsable reinicia el
+-- reloj y deja el aviso pendiente, salvo que el mismo UPDATE ya lo marque.
+create or replace function marcar_asignacion() returns trigger
+language plpgsql as $$
+begin
+  if tg_op = 'INSERT' then
+    if new.assigned_to is not null then
+      new.assigned_at := coalesce(new.assigned_at, now());
+    end if;
+    return new;
+  end if;
+  if new.assigned_to is distinct from old.assigned_to then
+    new.assigned_at := case when new.assigned_to is null then null else now() end;
+    if new.aviso_asignacion_at is not distinct from old.aviso_asignacion_at then
+      new.aviso_asignacion_at := null;
+    end if;
+  end if;
+  return new;
+end $$;
+
+drop trigger if exists conversations_reparto_marca on conversations;
+create trigger conversations_reparto_marca
+  before insert or update on conversations
+  for each row execute function marcar_asignacion();

@@ -1,0 +1,20 @@
+# Avisos del panel de MCP: leads nuevos que no se avisaron todavía y leads sin
+# atender. La ruta decide si está en horario; acá solo se la llama seguido.
+name: Avisos del panel
+
+on:
+  schedule:
+    # Lunes a sábado, de 9 a 20 de Santa Fe (12 a 23 UTC).
+    - cron: '*/10 12-23 * * 1-6'
+  workflow_dispatch:
+
+jobs:
+  avisos:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Llamar a /api/avisos
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          curl -fsS --max-time 60 -H "Authorization: Bearer $CRON_SECRET" https://mcpmuebles.com/api/avisos

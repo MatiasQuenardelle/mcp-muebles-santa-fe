@@ -17,6 +17,7 @@ export interface UserItem {
   openSessions: number
   totpEnabled: boolean
   isSelf: boolean
+  phone: string | null
 }
 
 const FIELD =
@@ -81,6 +82,64 @@ function InviteLink({ name, url, onClose }: { name: string; url: string; onClose
   )
 }
 
+function formatPhone(phone: string): string {
+  return phone.length === 10 ? `${phone.slice(0, 3)} ${phone.slice(3, 6)}-${phone.slice(6)}` : phone
+}
+
+// A este celular le llegan, por WhatsApp desde el número del negocio, los avisos
+// de lead nuevo, pedido de llamada y lead sin atender.
+function PhoneEditor({
+  user,
+  busy,
+  onSave,
+}: {
+  user: UserItem
+  busy: boolean
+  onSave: (phone: string) => Promise<boolean>
+}) {
+  const [editing, setEditing] = useState(false)
+  const [value, setValue] = useState(user.phone ? formatPhone(user.phone) : '')
+
+  if (!editing) {
+    return (
+      <div className="text-[11px] text-brand-muted mt-0.5 flex flex-wrap items-center gap-1.5">
+        <span>
+          {user.phone ? `Avisos por WhatsApp al ${formatPhone(user.phone)}` : 'Sin celular: no le llegan avisos'}
+        </span>
+        <button onClick={() => setEditing(true)} className="underline text-brand-dark">
+          {user.phone ? 'Cambiar' : 'Cargar celular'}
+        </button>
+      </div>
+    )
+  }
+
+  return (
+    <form
+      className="flex flex-wrap items-center gap-1.5 mt-2"
+      onSubmit={async (event) => {
+        event.preventDefault()
+        if (await onSave(value)) setEditing(false)
+      }}
+    >
+      <input
+        type="tel"
+        inputMode="tel"
+        placeholder="342 456-7890"
+        aria-label={`Celular de ${user.name}`}
+        value={value}
+        onChange={(e) => setValue(e.target.value)}
+        className="rounded-lg border border-brand-border px-2.5 py-1.5 text-base sm:text-sm w-40 focus:outline-none focus:border-brand-gold"
+      />
+      <button type="submit" disabled={busy} className={SMALL}>
+        Guardar
+      </button>
+      <button type="button" onClick={() => setEditing(false)} className={SMALL}>
+        Cancelar
+      </button>
+    </form>
+  )
+}
+
 export default function UsersPanel({ users }: { users: UserItem[] }) {
   const router = useRouter()
   const [name, setName] = useState('')
@@ -107,22 +166,23 @@ export default function UsersPanel({ users }: { users: UserItem[] }) {
     router.refresh()
   }
 
-  async function act(user: UserItem, action: string, confirmText?: string, extra = {}) {
+  async function act(user: UserItem, action: string, confirmText?: string, extra = {}): Promise<boolean> {
     if (confirmText && !window.confirm(confirmText)) {
-      return
+      return false
     }
     setBusyId(user.id)
     const result = await post(`/api/admin/users/${user.id}`, { action, ...extra })
     setBusyId(null)
     if (result.error) {
       setError(result.error)
-      return
+      return false
     }
     setError('')
     if (result.inviteUrl) {
       setInvite({ name: user.name, url: result.inviteUrl })
     }
     router.refresh()
+    return true
   }
 
   return (
@@ -168,6 +228,13 @@ export default function UsersPanel({ users }: { users: UserItem[] }) {
                       ? ` · ${user.openSessions} sesión${user.openSessions === 1 ? '' : 'es'} abierta${user.openSessions === 1 ? '' : 's'}`
                       : ''}
                   </div>
+                  {user.active ? (
+                    <PhoneEditor
+                      user={user}
+                      busy={busy}
+                      onSave={(phone) => act(user, 'phone', undefined, { phone })}
+                    />
+                  ) : null}
                 </div>
               </div>
 

@@ -1,5 +1,6 @@
 // Server-only: qué hace el CRM con cada evento del webhook de Kapso.
 
+import { avisarLlamada, esTelefonoDelEquipo } from '@/lib/avisos/equipo'
 import { addActivity } from '@/lib/db'
 import { MOTIVOS_ATENCION, esHandoffDeRuteo, leerHandoff, pedidoDeLlamada, recortar } from './atencion'
 import { pausarPorIntervencionHumana } from './control'
@@ -37,7 +38,7 @@ const ESTADO_POR_EVENTO: Record<string, EstadoMensaje> = {
 
 async function procesarRecibido(dato: MensajeRecibido): Promise<void> {
   const content = contenidoVisible(dato.content, dato.messageType)
-  if (!content) {
+  if (!content || (await esTelefonoDelEquipo(dato.phone))) {
     return
   }
 
@@ -75,7 +76,8 @@ async function procesarEstado(dato: EstadoDeMensaje, status: EstadoMensaje): Pro
     return
   }
   // No salió del panel: lo mandó el bot o una persona desde el celular.
-  if (!dato.phone || !dato.content) {
+  // Ni los avisos que salen hacia el equipo: no son charlas con clientes.
+  if (!dato.phone || !dato.content || (await esTelefonoDelEquipo(dato.phone))) {
     return
   }
 
@@ -118,6 +120,7 @@ async function procesarHandoff(payload: Record<string, unknown>, config: ConfigW
     await agendarLlamada(contacto.id, llamada)
     if (await marcarAtencion(contacto.id, MOTIVOS_ATENCION.llamada, llamada)) {
       await addActivity(contacto.id, 'nota', `El cliente pidió que lo llamen: ${llamada}`, null)
+      await avisarLlamada(contacto.id, llamada)
     }
     return
   }

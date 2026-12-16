@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { procesarAvisosSiToca } from '@/lib/avisos/equipo'
 import { liberarEvento, registrarEvento } from '@/lib/whatsapp/db'
 import { procesarEvento } from '@/lib/whatsapp/eventos'
 import { firmaValida, separarEventos } from '@/lib/whatsapp/webhook'
@@ -44,5 +45,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'No se pudo procesar.' }, { status: 500 })
   }
 
+  // Un lead nuevo de WhatsApp se avisa al toque; el resto lo levanta /api/avisos.
+  await procesarAvisosSiToca()
   return NextResponse.json({ received: true })
 }
