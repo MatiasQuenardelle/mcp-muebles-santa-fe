@@ -214,3 +214,14 @@ export const FOLLOW_UP_STYLES: Record<'overdue' | 'today' | 'future', string> = 
   today: 'bg-brand-gold/15 text-brand-dark border-brand-gold/50',
   future: 'bg-white text-brand-muted border-brand-border',
 }
+
+/** Primer mensaje a un contacto, cuando no hay uno escrito en Seguimientos. */
+export function mensajeDeSeguimiento(
+  remitente: string,
+  nombre: string | null,
+  proyecto: string | null
+): string {
+  return `Hola${nombre ? ` ${nombre}` : ''}, soy ${remitente} de MCP Muebles. Vi tu consulta${
+    proyecto ? ` sobre ${proyecto}` : ' en la web'
+  } y te escribo para avanzar.`
+}

@@ -1,5 +1,6 @@
 import { dayKey, dayLabel, formatTime } from '@/lib/adminFormat'
 import type { MessageRow } from '@/lib/db'
+import { leerAdjunto, type Adjunto } from '@/lib/whatsapp/adjuntos'
 
 // Colores del globo saliente. El del equipo se distingue del bot de un vistazo:
 // Marcelo tiene que poder ver qué dijo él y qué dijo la IA.
@@ -26,6 +27,7 @@ export default function Thread({ messages }: { messages: MessageRow[] }) {
         const showTail = isNewDay || previous?.role !== message.role
         const saliente = message.role === 'user' ? null : SALIENTE[message.role]
         const isUser = saliente === null
+        const adjunto = leerAdjunto(message.content, message.message_type)
 
         return (
           <div key={index}>
@@ -51,9 +53,12 @@ export default function Thread({ messages }: { messages: MessageRow[] }) {
                   </span>
                 ) : null}
 
-                <p className="text-sm leading-relaxed whitespace-pre-wrap break-words">
-                  {message.content}
-                </p>
+                {adjunto ? <VistaAdjunto adjunto={adjunto} /> : null}
+                {!adjunto || adjunto.leyenda ? (
+                  <p className="text-sm leading-relaxed whitespace-pre-wrap break-words">
+                    {adjunto ? adjunto.leyenda : message.content}
+                  </p>
+                ) : null}
                 <span
                   className={`float-right ml-3 mt-1 translate-y-[2px] text-[10px] leading-none tabular-nums ${
                     saliente ? saliente.hora : 'text-brand-muted'
@@ -68,6 +73,54 @@ export default function Thread({ messages }: { messages: MessageRow[] }) {
         )
       })}
     </div>
+  )
+}
+
+const ICONOS: Record<Adjunto['tipo'], string> = {
+  image: '📷',
+  video: '🎥',
+  document: '📄',
+  audio: '🎤',
+  sticker: '🙂',
+}
+
+// Las fotos, en miniatura; el resto, con nombre corto. Un toque abre el original.
+function VistaAdjunto({ adjunto }: { adjunto: Adjunto }) {
+  const esFoto = adjunto.tipo === 'image' || adjunto.tipo === 'sticker'
+  return (
+    <a
+      href={adjunto.url}
+      target="_blank"
+      rel="noopener noreferrer"
+      className={
+        esFoto
+          ? 'my-1 block overflow-hidden rounded-lg'
+          : 'my-1 flex items-center gap-2.5 rounded-lg border border-current/20 bg-black/5 px-3 py-2.5'
+      }
+    >
+      {esFoto ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={adjunto.url}
+          alt={adjunto.leyenda ?? `${adjunto.nombre} (abrir)`}
+          loading="lazy"
+          referrerPolicy="no-referrer"
+          className="h-44 w-60 max-w-full bg-black/5 object-cover"
+        />
+      ) : (
+        <>
+          <span aria-hidden className="text-xl leading-none">
+            {ICONOS[adjunto.tipo]}
+          </span>
+          <span className="min-w-0">
+            <span className="block truncate text-sm font-semibold">{adjunto.nombre}</span>
+            <span className="block text-[11px] opacity-70">
+              {adjunto.tamano ? `${adjunto.tamano} · ` : ''}Abrir
+            </span>
+          </span>
+        </>
+      )}
+    </a>
   )
 }
 

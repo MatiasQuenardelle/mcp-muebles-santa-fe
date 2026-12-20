@@ -3,7 +3,7 @@
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { postActivity } from '@/lib/adminApi'
-import { normalizePhone } from '@/lib/adminFormat'
+import { mensajeDeSeguimiento, normalizePhone } from '@/lib/adminFormat'
 
 interface Props {
   id: string
@@ -48,11 +48,7 @@ export default function ConversationActions({ id, sender, phone, nombre, proyect
   }
 
   const waNumber = normalizePhone(phone)
-  const waMessage = encodeURIComponent(
-    `Hola${nombre ? ` ${nombre}` : ''}, soy ${sender} de MCP Muebles. Vi tu consulta${
-      proyecto ? ` sobre ${proyecto}` : ' en la web'
-    } y te escribo para avanzar.`
-  )
+  const waMessage = encodeURIComponent(mensajeDeSeguimiento(sender, nombre, proyecto))
 
   return (
     <div className="flex gap-2">

@@ -15,20 +15,24 @@ import ObraDeContacto from '@/components/admin/obras/ObraDeContacto'
 import PresupuestosBox from '@/components/admin/PresupuestosBox'
 import RegenerateCardButton from '@/components/admin/RegenerateCardButton'
 import SearchBox from '@/components/admin/SearchBox'
+import SiguientePaso from '@/components/admin/SiguientePaso'
 import StatusDropdown from '@/components/admin/StatusDropdown'
 import Thread from '@/components/admin/Thread'
 import AnalisisBox from '@/components/admin/seguimientos/AnalisisBox'
 import AtencionBanner from '@/components/admin/whatsapp/AtencionBanner'
 import BotContacto from '@/components/admin/whatsapp/BotContacto'
 import Composer from '@/components/admin/whatsapp/Composer'
+import EstadoChat from '@/components/admin/whatsapp/EstadoChat'
 import Pulso from '@/components/admin/whatsapp/Pulso'
 import {
   TEMPERATURE_LABELS,
   TEMPERATURE_STYLES,
+  addDaysKey,
   contactView,
   formatDateTime,
   formatRelative,
   leadOrigin,
+  mensajeDeSeguimiento,
 } from '@/lib/adminFormat'
 import { requireAdminPage } from '@/lib/adminSession'
 import { CLOSED_STATUSES, FILTER_LABELS, parseFilter } from '@/lib/crm'
@@ -42,6 +46,7 @@ import {
   listPresupuestos,
 } from '@/lib/db'
 import { listTeam } from '@/lib/session'
+import { MOTIVOS_ATENCION } from '@/lib/whatsapp/atencion'
 import { leerConfig } from '@/lib/whatsapp/db'
 import { ventanaAbierta } from '@/lib/whatsapp/modo'
 
@@ -78,7 +83,7 @@ export default async function AdminPage({
   }
 
   const search = (searchParams.q ?? '').trim()
-  const filter = parseFilter(searchParams.f)
+  const filter = parseFilter(searchParams.f, search ? 'todas' : undefined)
   const selectedId = UUID_RE.test(searchParams.c ?? '') ? (searchParams.c as string) : null
 
   const isOwner = user.role === 'owner'
@@ -116,27 +121,25 @@ export default async function AdminPage({
         <div className="flex-shrink-0 px-3 pt-4 pb-3 border-b border-brand-border space-y-3">
           <AdminHeader title="Contactos" subtitle="Chats de la web y contactos cargados a mano" />
 
-          {/* Cada métrica lleva a la lista que la explica: la idea es que se pueda
-              pasar de "tengo 3 sin contactar" a las 3 conversaciones en un toque. */}
-          {stats.te_necesitan > 0 ? (
-            <Link
-              href="/admin?f=te_necesitan"
-              className="block rounded-xl border border-red-300 bg-red-50 px-3 py-2 text-sm font-semibold text-red-900"
-            >
-              🙋 {stats.te_necesitan === 1 ? '1 chat te necesita' : `${stats.te_necesitan} chats te necesitan`}
+          {/* La cola de hoy primero; "Sin contactar" queda aparte para que no tape
+              lo urgente. */}
+          <Link
+            href="/admin"
+            className="grid grid-cols-3 gap-2 rounded-2xl bg-brand-dark p-3 text-center"
+          >
+            <ColaStat label="Responder" value={stats.responder} />
+            <ColaStat label="Vencen las 24 h" value={stats.vence} urgente />
+            <ColaStat label="Seguimiento" value={stats.seguimiento} />
+          </Link>
+          <p className="text-xs text-brand-muted">
+            <Link href="/admin?f=pendientes" className="font-semibold text-brand-dark underline underline-offset-2">
+              {stats.sin_contactar} sin contactar
+            </Link>{' '}
+            · {stats.hoy} chats hoy ·{' '}
+            <Link href="/admin/whatsapp" className="underline underline-offset-2">
+              {stats.whatsapp_hoy} clics a WhatsApp
             </Link>
-          ) : null}
-          <section className="grid grid-cols-2 gap-2">
-            <Stat label="Sin contactar" value={stats.sin_contactar} href="/admin?f=pendientes" />
-            <Stat
-              label="Seguimientos para hoy"
-              value={stats.seguimiento_hoy}
-              href="/admin?f=seguimiento"
-              highlight={stats.seguimiento_hoy > 0}
-            />
-            <Stat label="Chats hoy" value={stats.hoy} />
-            <Stat label="Clics WhatsApp hoy" value={stats.whatsapp_hoy} href="/admin/whatsapp" />
-          </section>
+          </p>
 
           <SearchBox initialValue={search} filter={filter} selectedId={selectedId} />
           <FilterChips active={filter} search={search} selectedId={selectedId} />
@@ -147,7 +150,18 @@ export default async function AdminPage({
 
         <div className="flex-1 overflow-y-auto">
           {conversations.length === 0 ? (
-            search || filter !== 'todas' ? (
+            filter === 'hoy' && !search ? (
+              <p className="text-sm text-brand-muted text-center px-4 py-12">
+                <strong className="block text-brand-dark">¡Cola al día!</strong>
+                {stats.sin_contactar > 0 ? (
+                  <Link href="/admin?f=pendientes" className="underline underline-offset-2">
+                    Seguí con los {stats.sin_contactar} sin contactar
+                  </Link>
+                ) : (
+                  'No queda nada pendiente por hoy.'
+                )}
+              </p>
+            ) : search || filter !== 'todas' ? (
               <p className="text-sm text-brand-muted text-center px-4 py-12">
                 {search
                   ? 'No hay contactos que coincidan con la búsqueda.'
@@ -226,6 +240,14 @@ export default async function AdminPage({
               />
             </header>
 
+            {conversation.wa_phone ? (
+              <EstadoChat
+                general={whatsapp.mode}
+                override={conversation.ai_mode_override}
+                ultimoEntrante={conversation.last_inbound_at}
+              />
+            ) : null}
+
             <div
               key={conversation.id}
               className="flex-1 overflow-y-auto px-3 sm:px-4 py-4 space-y-4"
@@ -243,6 +265,21 @@ export default async function AdminPage({
                   conversationId={conversation.id}
                   motivo={conversation.needs_attention_reason}
                   nota={conversation.needs_attention_nota}
+                />
+              ) : null}
+
+              {contact.telefono && !CLOSED_STATUSES.includes(conversation.status) ? (
+                <SiguientePaso
+                  id={conversation.id}
+                  mensaje={
+                    conversation.follow_up_draft ??
+                    mensajeDeSeguimiento(user.name.split(' ')[0], contact.nombre, contact.proyecto)
+                  }
+                  proximoPaso={conversation.lead_proximo_paso ?? conversation.follow_up_note}
+                  seguimientoDeHoy={
+                    conversation.follow_up_on !== null && conversation.follow_up_on <= addDaysKey(0)
+                  }
+                  atenderAlLlamar={conversation.needs_attention_reason === MOTIVOS_ATENCION.llamada}
                 />
               ) : null}
 
@@ -412,34 +449,18 @@ export default async function AdminPage({
   )
 }
 
-function Stat({
-  label,
-  value,
-  href,
-  highlight = false,
-}: {
-  label: string
-  value: number
-  href?: string
-  highlight?: boolean
-}) {
-  const className = `block rounded-xl border px-3 py-2 ${
-    highlight ? 'bg-brand-gold/15 border-brand-gold/60' : 'bg-white border-brand-border'
-  }`
-  const content = (
-    <>
-      <div className="text-lg font-semibold text-brand-dark tabular-nums leading-tight">{value}</div>
-      <div className="text-[11px] text-brand-muted leading-tight">{label}</div>
-    </>
-  )
-
-  if (!href) {
-    return <div className={className}>{content}</div>
-  }
+function ColaStat({ label, value, urgente = false }: { label: string; value: number; urgente?: boolean }) {
   return (
-    <Link href={href} className={`${className} active:bg-brand-card/60 transition-colors`}>
-      {content}
-    </Link>
+    <div>
+      <div
+        className={`text-2xl font-semibold tabular-nums leading-tight ${
+          value === 0 ? 'text-white/40' : urgente ? 'text-red-300' : 'text-brand-gold'
+        }`}
+      >
+        {value}
+      </div>
+      <div className="text-[11px] leading-tight text-white/80">{label}</div>
+    </div>
   )
 }
 

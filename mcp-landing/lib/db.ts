@@ -10,6 +10,7 @@ import {
   type ConversationFilter,
   type ConversationStatus,
   type LeadSource,
+  type TramoCola,
 } from '@/lib/crm'
 import {
   SECCIONES,
@@ -77,6 +78,10 @@ export interface ConversationRow {
   lead_estado: string | null
   lead_proximo_paso: string | null
   lead_seguir_el: string | null
+  // El mensaje de seguimiento que quedó escrito en Seguimientos.
+  follow_up_draft: string | null
+  // Por qué está en la cola de hoy; null = hoy no hay nada que hacer.
+  cola: TramoCola | null
 }
 
 // Quién mira el panel. Lo cumple el AdminUser de lib/session.ts; está acá
@@ -99,6 +104,7 @@ export interface MessageRow {
   role: 'user' | 'assistant' | 'human'
   content: string
   created_at: string
+  message_type: string | null
   status: 'sent' | 'delivered' | 'read' | 'failed' | null
 }
 
@@ -284,6 +290,39 @@ export async function saveLead(input: {
 // Columnas de ConversationRow. Es un string constante (no entra nada del usuario)
 // para no repetir la lista en cada lectura; las lecturas que lo usan van por
 // sql.query con placeholders $n.
+// "Hoy" en Buenos Aires, como date. follow_up_on se compara contra esto.
+const TODAY = `(now() at time zone 'America/Argentina/Buenos_Aires')::date`
+
+const CLOSED_LIST = CLOSED_STATUSES.map((status) => `'${status}'`).join(', ')
+
+const SIN_LLAMAR = `not exists (
+  select 1 from activities a
+  where a.conversation_id = conversations.id and a.kind = 'llamada'
+    and a.created_at >= conversations.last_inbound_at
+)`
+
+/**
+ * Cola de hoy: lo que hay que hacer ahora, y por qué. Única definición: la usan la
+ * lista, el filtro y los contadores.
+ *   vence       → quedan menos de 4 h para poder escribirle desde el panel.
+ *   responder   → pidió una persona, o escribió último (en los últimos 7 días).
+ *   seguimiento → tiene fecha de seguimiento para hoy o atrasada.
+ * Una llamada registrada después de su último mensaje cuenta como respuesta.
+ */
+const COLA = `(case
+  when status in (${CLOSED_LIST}) then null
+  when wa_phone is not null
+    and last_inbound_at > now() - interval '24 hours'
+    and last_inbound_at <= now() - interval '20 hours'
+    and ${SIN_LLAMAR} then 'vence'
+  when needs_attention_at is not null then 'responder'
+  when wa_phone is not null
+    and last_inbound_at > now() - interval '7 days'
+    and last_inbound_at > coalesce(last_outbound_at, 'epoch'::timestamptz)
+    and ${SIN_LLAMAR} then 'responder'
+  when follow_up_on <= ${TODAY} then 'seguimiento'
+end)`
+
 const CONVERSATION_COLUMNS = `
   id, started_at, last_message_at, message_count, page, attribution,
   name, phone, went_to_whatsapp, status, notes,
@@ -295,7 +334,8 @@ const CONVERSATION_COLUMNS = `
   (select u.name from admin_users u where u.id = conversations.assigned_to) as assigned_name,
   wa_phone, ai_mode_override, last_inbound_at,
   needs_attention_at, needs_attention_reason, needs_attention_nota,
-  lead_resumen, lead_temperatura, lead_estado, lead_proximo_paso, lead_seguir_el
+  lead_resumen, lead_temperatura, lead_estado, lead_proximo_paso, lead_seguir_el,
+  follow_up_draft, ${COLA} as cola
 `
 
 // Se ignoran los chats de un solo mensaje sin teléfono: son rebotes. Los cargados
@@ -313,11 +353,6 @@ function seesClause(param: number): string {
 function scopeOf(viewer: Viewer): string | null {
   return viewer.role === 'owner' ? null : viewer.id
 }
-
-// "Hoy" en Buenos Aires, como date. follow_up_on se compara contra esto.
-const TODAY = `(now() at time zone 'America/Argentina/Buenos_Aires')::date`
-
-const CLOSED_LIST = CLOSED_STATUSES.map((status) => `'${status}'`).join(', ')
 
 /**
  * Lista del inbox. Búsqueda y filtro van en la misma query: cada condición se
@@ -350,6 +385,7 @@ export async function listConversations(options: {
       )
       and (
         $4 = 'todas'
+        or ($4 = 'hoy' and ${COLA} is not null)
         or ($4 = 'no_leidas' and last_message_at > coalesce(last_read_at, 'epoch'::timestamptz))
         or ($4 = 'pendientes' and status = 'nuevo')
         or ($4 = 'seguimiento' and follow_up_on <= ${TODAY} and status not in (${CLOSED_LIST}))
@@ -435,7 +471,7 @@ export async function markConversationRead(id: string): Promise<void> {
 export async function getMessages(conversationId: string): Promise<MessageRow[]> {
   const sql = db()
   const rows = (await sql`
-    select role, content, created_at, status
+    select role, content, created_at, status, message_type
     from messages
     where conversation_id = ${conversationId}::uuid
     order by created_at asc, id asc
@@ -649,6 +685,9 @@ export interface DashboardStats {
   hoy: number
   whatsapp_hoy: number
   te_necesitan: number
+  responder: number
+  vence: number
+  seguimiento: number
 }
 
 // Métricas pensadas para decidir qué hacer, no para describir: lo primero que
@@ -660,6 +699,9 @@ export async function getStats(viewer: Viewer): Promise<DashboardStats> {
     select
       count(*) filter (where status = 'nuevo')::int as sin_contactar,
       count(*) filter (where needs_attention_at is not null)::int as te_necesitan,
+      count(*) filter (where ${COLA} = 'responder')::int as responder,
+      count(*) filter (where ${COLA} = 'vence')::int as vence,
+      count(*) filter (where ${COLA} = 'seguimiento')::int as seguimiento,
       count(*) filter (
         where follow_up_on <= ${TODAY} and status not in (${CLOSED_LIST})
       )::int as seguimiento_hoy,
@@ -680,7 +722,7 @@ export async function getStats(viewer: Viewer): Promise<DashboardStats> {
     [SITE_ID, scopeOf(viewer)]
   )) as unknown as DashboardStats[]
 
-  return rows[0] ?? { sin_contactar: 0, seguimiento_hoy: 0, hoy: 0, whatsapp_hoy: 0, te_necesitan: 0 }
+  return rows[0] ?? { sin_contactar: 0, seguimiento_hoy: 0, hoy: 0, whatsapp_hoy: 0, te_necesitan: 0, responder: 0, vence: 0, seguimiento: 0 }
 }
 
 // Clics a WhatsApp desde una fecha, para las métricas del período.

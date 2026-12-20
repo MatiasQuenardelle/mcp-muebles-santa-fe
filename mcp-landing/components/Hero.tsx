@@ -27,8 +27,8 @@ export default function Hero() {
           </h1>
 
           <p className="text-brand-muted-dark text-lg leading-relaxed mb-8 max-w-lg">
-            Te atiende Marcelo directo. Mand&aacute;s una foto o medidas aproximadas y
-            recib&iacute;s orientaci&oacute;n, rango de precio y pr&oacute;ximo paso sin vueltas.
+            En MCP la dise&ntilde;amos, la fabricamos en nuestro taller y la colocamos. Te atiende
+            Marcelo directo: mand&aacute;s una foto o medidas y recib&iacute;s un rango de precio.
           </p>
 
           <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-5 mb-8 max-w-xl">

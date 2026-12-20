@@ -2,7 +2,6 @@
 // actualizar precios y textos sin tocar markup.
 //
 // Los precios viven en lib/precios.mjs, la lista única que también usan los bots.
-import { PROVEEDORES } from '@/lib/constants'
 import {
   LARGOS_LISTA,
   PRECIO_ML_BAJO_MESADA,
@@ -126,6 +125,49 @@ export const LINEAS: {
   },
 ]
 
+/** Lo que cambia entre líneas, para compararlas en la calculadora. */
+export const COMPARATIVA: Record<
+  LineaId,
+  { foto: string; resumen: string; tablero: string; cajones: string; apertura: string; diseno: string; colocacion: string }
+> = {
+  economica: {
+    foto: '/cocinas/g-lineal.jpg',
+    resumen: 'La colocás vos',
+    tablero: 'Aglomerado',
+    cajones: '1 cajón incluido',
+    apertura: 'Manijas',
+    diseno: 'No incluido',
+    colocacion: 'No incluida: entrega a domicilio',
+  },
+  estandar: {
+    foto: '/cocinas/g-barra.jpg',
+    resumen: 'Sumás diseño y colocación',
+    tablero: 'Aglomerado',
+    cajones: '1 cajón incluido',
+    apertura: 'Manijas',
+    diseno: 'Asesoramiento incluido',
+    colocacion: 'A convenir, se cotiza aparte',
+  },
+  premium: {
+    foto: '/cocinas/g-moderna.jpg',
+    resumen: 'MDF y colocación incluida',
+    tablero: 'MDF importado',
+    cajones: 'Extracción total',
+    apertura: 'Manijas de aluminio negro',
+    diseno: 'Asesoramiento y medición en tu casa',
+    colocacion: 'Incluida',
+  },
+  topeDeGama: {
+    foto: '/cocinas/g-oscura.jpg',
+    resumen: 'Sin manijas, con luces LED',
+    tablero: 'MDF importado',
+    cajones: 'Cierre suave',
+    apertura: 'Perfil Gola, sin manijas',
+    diseno: 'Asesoramiento y medición en tu casa',
+    colocacion: 'Incluida',
+  },
+}
+
 /** Bajo mesada de 1,20 m; en Tope de Gama, con su tira de perfil Gola. */
 export function precioDesde(linea: LineaId) {
   const gola = linea === 'topeDeGama' ? TOPE_DE_GAMA.gola.precioTira : 0
@@ -165,28 +207,16 @@ export const PROCESO = [
   },
 ]
 
-export const DIFERENCIALES: { titulo: string; texto: string; link?: { url: string; cta: string } }[] = [
+export const DIFERENCIALES: { titulo: string; texto: string }[] = [
+  {
+    titulo: 'Diseño propio',
+    texto:
+      'Pensamos tu cocina según cómo la usás: dónde cocinás, qué guardás y por dónde pasás. Recién después hablamos de muebles.',
+  },
   {
     titulo: 'Medida exacta',
     texto:
       'Cada módulo se fabrica con las medidas de tu pared. Sin rellenos, sin ese hueco de tres centímetros al costado de la heladera.',
-  },
-  {
-    titulo: 'MDF y melamina Egger',
-    texto:
-      'Tablero importado, el mismo que usan las cocinas de alta gama. Cantos termofusionados que no se despegan con el vapor.',
-    link: PROVEEDORES.egger,
-  },
-  {
-    titulo: 'Herrajes Grupo Euro',
-    texto:
-      'Correderas telescópicas de extracción total. Abren entero, cierran suave y aguantan el uso diario de una familia.',
-    link: PROVEEDORES.grupoEuro,
-  },
-  {
-    titulo: 'Manijas de aluminio',
-    texto:
-      'Perfil negro anodizado, no plástico pintado. Se siente en la mano y no se descascara a los dos años.',
   },
   {
     titulo: 'Colocación propia',
@@ -197,6 +227,16 @@ export const DIFERENCIALES: { titulo: string; texto: string; link?: { url: strin
     titulo: 'Garantía por escrito',
     texto:
       '12 meses sobre herrajes y estructura, en papel. Si algo falla, lo resolvemos nosotros sin costo.',
+  },
+  {
+    titulo: 'Placas que elegimos nosotros',
+    texto:
+      'Tablero importado Egger, con cantos termofusionados que no se despegan con el vapor.',
+  },
+  {
+    titulo: 'Herrajes para todos los días',
+    texto:
+      'Correderas telescópicas Grupo Euro y manijas de aluminio anodizado, no plástico pintado.',
   },
 ]
 

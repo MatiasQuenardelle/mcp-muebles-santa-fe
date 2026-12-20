@@ -1,47 +1,69 @@
-const pillars = [
+import Image from 'next/image'
+
+const PASOS = [
   {
-    num: '01',
-    title: 'Dise\u00f1o funcional',
-    desc: 'Cada cocina se dise\u00f1a pensando en c\u00f3mo vas a usarla, no solo en c\u00f3mo va a quedar. El espacio trabaja para vos.',
+    titulo: 'Diseñamos',
+    texto: 'Pensamos tu cocina según cómo la vas a usar, y te la mostramos en 3D antes de fabricar.',
   },
   {
-    num: '02',
-    title: 'Ejecuci\u00f3n real',
-    desc: 'Lo que se dise\u00f1a, se construye. Sin sorpresas, sin improvisaciones. Fabricaci\u00f3n en melamina de calidad con instalaci\u00f3n prolija.',
+    titulo: 'Asesoramos',
+    texto: 'Medidas, colores, mesada y presupuesto: te decimos qué conviene para tu espacio.',
   },
   {
-    num: '03',
-    title: 'Un solo interlocutor',
-    desc: 'Habl\u00e1s conmigo desde el primer d\u00eda hasta el \u00faltimo. Sin intermediarios, sin tel\u00e9fono descompuesto.',
+    titulo: 'Fabricamos',
+    texto: 'Cada mueble se hace en nuestro taller, con las medidas exactas de tu pared.',
+  },
+  {
+    titulo: 'Colocamos',
+    texto: 'La instala el mismo equipo que la fabricó, y la deja funcionando.',
   },
 ]
 
 export default function WhyMCP() {
   return (
-    <section className="bg-brand-dark text-white px-5 py-20 md:py-28 relative overflow-hidden">
-      <div className="absolute inset-0 bg-[radial-gradient(circle_at_70%_80%,rgba(196,162,69,0.06)_0%,transparent_50%)]" />
+    <section id="mcp" className="bg-brand-cream px-5 py-20 md:py-28">
+      <div className="mx-auto grid max-w-6xl items-center gap-12 md:grid-cols-[5fr_6fr] md:gap-16">
+        <figure>
+          <div className="relative aspect-[4/5] overflow-hidden rounded-2xl">
+            <Image
+              src="/placares/g-taller.jpg"
+              alt="Muebles en armado en el taller de MCP Muebles a Medida"
+              fill
+              sizes="(max-width: 768px) 100vw, 42vw"
+              className="object-cover object-[0_52%]"
+            />
+          </div>
+          <figcaption className="mt-3 text-sm text-brand-muted">
+            Muebles en armado en nuestro taller.
+          </figcaption>
+        </figure>
 
-      <div className="relative max-w-6xl mx-auto">
-        <div className="flex items-center gap-3 mb-4">
-          <div className="w-8 h-px bg-brand-gold" />
-          <span className="text-sm tracking-[0.2em] text-brand-gold uppercase">
-            Por qu&eacute; MCP - Muebles a Medida
-          </span>
-        </div>
+        <div>
+          <div className="mb-4 flex items-center gap-3">
+            <div className="h-px w-8 bg-brand-gold" />
+            <span className="text-sm uppercase tracking-[0.2em] text-brand-gold">Somos MCP</span>
+          </div>
+          <h2 className="font-serif text-3xl leading-tight md:text-4xl lg:text-[2.9rem]">
+            De la idea a tu casa,
+            <br />
+            todo lo hace MCP.
+          </h2>
+          <p className="mt-5 max-w-lg leading-relaxed text-brand-muted">
+            Más de 20 años haciendo muebles a medida en Santa Fe. Hablás siempre con nosotros: sin
+            intermediarios y sin teléfono descompuesto.
+          </p>
 
-        <h2 className="font-serif text-3xl md:text-4xl lg:text-5xl leading-tight mb-14 max-w-2xl">
-          No soy solo fabricante.<br />
-          Soy el profesional que piensa tu espacio.
-        </h2>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-          {pillars.map((p) => (
-            <div key={p.num} className="border-t border-white/15 pt-6 group">
-              <div className="text-3xl font-bold text-gradient-gold mb-3">{p.num}</div>
-              <h3 className="font-bold text-lg mb-2 group-hover:text-brand-gold transition-colors duration-300">{p.title}</h3>
-              <p className="text-sm text-brand-muted-dark leading-relaxed">{p.desc}</p>
-            </div>
-          ))}
+          <ol className="mt-9 grid gap-x-8 gap-y-7 sm:grid-cols-2">
+            {PASOS.map((paso, i) => (
+              <li key={paso.titulo} className="border-t-2 border-brand-dark pt-4">
+                <h3 className="text-lg font-bold">
+                  <span className="mr-2 text-brand-gold">{i + 1}</span>
+                  {paso.titulo}
+                </h3>
+                <p className="mt-1.5 text-sm leading-relaxed text-brand-muted">{paso.texto}</p>
+              </li>
+            ))}
+          </ol>
         </div>
       </div>
     </section>

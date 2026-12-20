@@ -111,6 +111,7 @@ export function isManualActivityKind(value: unknown): value is ActivityKind {
 
 // Filtros de la lista del panel. Viajan por `?f=` en la URL.
 export type ConversationFilter =
+  | 'hoy'
   | 'todas'
   | 'no_leidas'
   | 'pendientes'
@@ -122,6 +123,7 @@ export type ConversationFilter =
   | 'te_necesitan'
 
 export const CONVERSATION_FILTERS: ConversationFilter[] = [
+  'hoy',
   'todas',
   'te_necesitan',
   'mios',
@@ -134,6 +136,7 @@ export const CONVERSATION_FILTERS: ConversationFilter[] = [
 ]
 
 export const FILTER_LABELS: Record<ConversationFilter, string> = {
+  hoy: 'Cola de hoy',
   todas: 'Todas',
   no_leidas: 'No leídas',
   pendientes: 'Sin contactar',
@@ -145,10 +148,27 @@ export const FILTER_LABELS: Record<ConversationFilter, string> = {
   te_necesitan: 'Te necesitan',
 }
 
-export function parseFilter(value: string | undefined): ConversationFilter {
+// Lo que se ve al entrar: solo lo que hay que hacer hoy.
+export const DEFAULT_FILTER: ConversationFilter = 'hoy'
+
+export function parseFilter(
+  value: string | undefined,
+  fallback: ConversationFilter = DEFAULT_FILTER
+): ConversationFilter {
   return CONVERSATION_FILTERS.includes(value as ConversationFilter)
     ? (value as ConversationFilter)
-    : 'todas'
+    : fallback
+}
+
+// Por qué un contacto está en la cola de hoy. Lo calcula COLA en lib/db.ts; acá
+// van los textos y el orden en que se muestran.
+export const TRAMOS_COLA = ['responder', 'vence', 'seguimiento'] as const
+export type TramoCola = (typeof TRAMOS_COLA)[number]
+
+export const TRAMO_LABELS: Record<TramoCola, string> = {
+  responder: 'Responder',
+  vence: 'Vencen las 24 h',
+  seguimiento: 'Seguimiento',
 }
 
 export type Temperature = 'caliente' | 'tibio' | 'frio'

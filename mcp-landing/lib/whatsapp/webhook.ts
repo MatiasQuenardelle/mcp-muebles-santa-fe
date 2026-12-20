@@ -130,7 +130,9 @@ function contenidoDe(message: Record<string, unknown> | null): string | undefine
     return transcripcion
   }
   if (tipo && leyenda && ETIQUETAS_MEDIA[tipo]) {
-    return `${ETIQUETAS_MEDIA[tipo]}: ${leyenda}`
+    // Con leyenda, Kapso no repite el link en el texto: sin esto la foto se pierde.
+    const url = texto(kapso?.media_url) ?? anidado(kapso, 'media_data', 'url')
+    return `${ETIQUETAS_MEDIA[tipo]}: ${leyenda}${url ? ` URL: ${url}` : ''}`
   }
   return (
     anidado(message, 'text', 'body') ??

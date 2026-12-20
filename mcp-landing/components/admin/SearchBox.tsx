@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
-import type { ConversationFilter } from '@/lib/crm'
+import { DEFAULT_FILTER, type ConversationFilter } from '@/lib/crm'
 
 // Buscar por nombre o teléfono es lo que se usa cuando viene una llamada
 // perdida y hay que ubicar a esa persona; los chips de al lado cubren el resto.
@@ -25,7 +25,8 @@ export default function SearchBox({
     if (query) {
       params.set('q', query)
     }
-    if (filter !== 'todas') {
+    // Desde la cola de hoy se busca en todos los contactos, no solo en la cola.
+    if (filter !== DEFAULT_FILTER) {
       params.set('f', filter)
     }
     // Se conserva la conversación abierta: buscar es para ubicar otra cosa en la

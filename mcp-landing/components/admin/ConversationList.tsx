@@ -11,7 +11,14 @@ import {
   formatMoneyShort,
   formatRelative,
 } from '@/lib/adminFormat'
-import { CLOSED_STATUSES, SOURCE_LABELS, type ConversationFilter } from '@/lib/crm'
+import {
+  CLOSED_STATUSES,
+  DEFAULT_FILTER,
+  SOURCE_LABELS,
+  TRAMOS_COLA,
+  TRAMO_LABELS,
+  type ConversationFilter,
+} from '@/lib/crm'
 import type { ConversationRow } from '@/lib/db'
 
 // La selección viaja en `?c=`, no en la ruta: así la búsqueda y el filtro que
@@ -25,7 +32,8 @@ export function conversationHref(
   if (search) {
     params.set('q', search)
   }
-  if (filter !== 'todas') {
+  // Con búsqueda el filtro va siempre: sin `f`, buscar recorre todos los contactos.
+  if (filter !== DEFAULT_FILTER || search) {
     params.set('f', filter)
   }
   if (id) {
@@ -35,19 +43,43 @@ export function conversationHref(
   return query ? `/admin?${query}` : '/admin'
 }
 
-export default function ConversationList({
-  conversations,
-  activeId,
-  search,
-  filter,
-  viewerId,
-}: {
+interface Props {
   conversations: ConversationRow[]
   activeId: string | null
   search: string
   filter: ConversationFilter
   viewerId: string
-}) {
+}
+
+/** En la cola de hoy la lista va agrupada por qué hay que hacer. */
+export default function ConversationList({ conversations, ...props }: Props) {
+  if (props.filter !== 'hoy') {
+    return <Filas conversations={conversations} {...props} />
+  }
+  return (
+    <>
+      {TRAMOS_COLA.map((tramo) => {
+        const delTramo = conversations.filter((conversation) => conversation.cola === tramo)
+        return delTramo.length > 0 ? (
+          <section key={tramo}>
+            <h2 className="sticky top-0 z-10 border-b border-brand-border bg-brand-card px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-brand-dark">
+              {TRAMO_LABELS[tramo]} ({delTramo.length})
+            </h2>
+            <Filas conversations={delTramo} {...props} />
+          </section>
+        ) : null
+      })}
+    </>
+  )
+}
+
+function Filas({
+  conversations,
+  activeId,
+  search,
+  filter,
+  viewerId,
+}: Props) {
   return (
     <ul>
       {conversations.map((conversation) => {

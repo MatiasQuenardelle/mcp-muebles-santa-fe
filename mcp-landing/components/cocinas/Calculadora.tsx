@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react'
 import { useWhatsAppCTA } from '@/lib/useWhatsAppCTA'
 import { ADICIONALES, EXTRAS, MESADAS, PILETAS, TOPE_DE_GAMA, pesos } from '@/lib/precios.mjs'
 import {
+  COMPARATIVA,
   LARGO_MAX,
   LARGO_MIN,
   LARGO_PASO,
@@ -23,7 +24,9 @@ import {
   metros,
   type Seleccion,
 } from './cotizar'
+import ComparadorLineas from './ComparadorLineas'
 import DescargaPdf from './DescargaPdf'
+import DibujoCocina from './DibujoCocina'
 import { Eyebrow, IconoWhatsApp, Titulo, formatearPesos } from './ui'
 
 function Paso({ children }: { children: React.ReactNode }) {
@@ -242,7 +245,7 @@ export default function Calculadora() {
           </p>
         </div>
 
-        <div className="mt-12 overflow-hidden rounded-lg border border-white/10 bg-white lg:grid lg:grid-cols-[1fr_400px]">
+        <div className="mt-12 overflow-clip rounded-lg border border-white/10 bg-white lg:grid lg:grid-cols-[1fr_400px]">
           {/* ── Controles ─────────────────────────────────────────── */}
           <div className="min-w-0 p-6 sm:p-9">
             <fieldset>
@@ -258,23 +261,34 @@ export default function Calculadora() {
                       type="button"
                       onClick={() => setLinea(l.id)}
                       aria-pressed={activa}
-                      className={`min-w-0 rounded-md border px-4 py-3 text-left transition-all ${
+                      className={`flex min-w-0 flex-col overflow-hidden rounded-md border text-left transition-all ${
                         activa
                           ? 'border-brand-gold bg-brand-gold/10 ring-1 ring-brand-gold'
                           : 'border-brand-border hover:border-brand-gold/50'
                       }`}
                     >
-                      <span className="block font-display text-[17px] font-semibold text-brand-dark">
-                        {l.nombre}
-                      </span>
-                      <span className="mt-0.5 block text-[11px] uppercase tracking-[0.1em] text-brand-muted">
-                        {l.claim}
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={COMPARATIVA[l.id].foto}
+                        alt=""
+                        loading="lazy"
+                        className="aspect-[4/3] w-full object-cover"
+                      />
+                      <span className="block px-3 pb-3 pt-2.5">
+                        <span className="block font-display text-[17px] font-semibold text-brand-dark">
+                          {l.nombre}
+                        </span>
+                        <span className="mt-0.5 block text-[12px] leading-snug text-brand-muted">
+                          {COMPARATIVA[l.id].resumen}
+                        </span>
                       </span>
                     </button>
                   )
                 })}
               </div>
-              <p className="mt-3 text-[12.5px] text-brand-muted">{NOTA_COLOCACION[s.linea]}</p>
+              <p className="mt-3 text-[12.5px] text-brand-muted">
+                {NOTA_COLOCACION[s.linea]}. Las fotos son trabajos de MCP, a modo de ejemplo.
+              </p>
 
               {tope ? (
                 <div className="mt-6 space-y-6 rounded-md border border-brand-gold/40 bg-brand-gold/[0.06] p-4 sm:p-5">
@@ -344,6 +358,15 @@ export default function Calculadora() {
 
             <div className="mt-10">
               <Paso>2 · Poné los metros lineales</Paso>
+              <div className="mt-4">
+                <div className="overflow-hidden rounded-md bg-[#F4F1EA]">
+                  <DibujoCocina seleccion={s} />
+                </div>
+                <p className="mt-2 text-[12px] text-brand-muted">
+                  Así va quedando, a escala. Los colores son aproximados y el diseño final lo
+                  hacemos con vos.
+                </p>
+              </div>
 
               <div className="mt-5 space-y-9">
                 {MODULOS.map((m) => {
@@ -562,7 +585,8 @@ export default function Calculadora() {
           </div>
 
           {/* ── Resumen ───────────────────────────────────────────── */}
-          <div className="min-w-0 bg-brand-dark p-6 text-white sm:p-9">
+          <div className="min-w-0 bg-brand-dark text-white">
+            <div className="p-6 sm:p-9 lg:sticky lg:top-16">
             <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-brand-gold">
               Tu presupuesto
             </p>
@@ -617,8 +641,11 @@ export default function Calculadora() {
             </p>
 
             <DescargaPdf seleccion={s} disabled={!hayModulos} />
+            </div>
           </div>
         </div>
+
+        {hayModulos ? <ComparadorLineas seleccion={s} onElegir={setLinea} /> : null}
       </div>
     </section>
   )

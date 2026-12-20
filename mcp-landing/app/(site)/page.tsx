@@ -23,13 +23,13 @@ export default function Home() {
       <TopBar />
       <main className="pb-24 md:pb-0">
         <Hero />
-        <WhatIsIncluded />
-        <Materiales />
-        <UrgencyBanner />
         <WhyMCP />
-        <HowItWorks />
-        <NoHassle />
         <Gallery />
+        <WhatIsIncluded />
+        <UrgencyBanner />
+        <HowItWorks />
+        <Materiales />
+        <NoHassle />
         <Testimonials />
         <FAQ />
         <Location />
